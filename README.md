@@ -66,7 +66,7 @@ behind your usage; opening the panel catches them up.
   or any other trigger.
 
 To poll more or less often, change `pollInterval` in
-`Sources/AgyMeter/UsageStore.swift` and rebuild. Each run is light, so 30
+`mac/Sources/AgyMeter/UsageStore.swift` and rebuild. Each run is light, so 30
 seconds would be fine.
 
 AgyMeter is a menu bar app, so it doesn't get your shell's `PATH`. It
@@ -111,13 +111,17 @@ A limit that hasn't started has no marker.
 
 ## Build and run
 
+The Mac app is a Swift package in `mac/`. Build and test from there:
+
 ```sh
-./scripts/build-app.sh            # builds build/AgyMeter.app
+cd mac
+./scripts/build-app.sh            # builds mac/build/AgyMeter.app
 ./scripts/build-app.sh --install  # also copies it to ~/Applications and opens it
 ./scripts/test.sh                 # runs the tests
 ```
 
-`swift run AgyMeter` also works for a quick debug run (without Start at login).
+`swift run AgyMeter` (in `mac/`) also works for a quick debug run, without
+Start at login.
 
 To render the panel with live data to an image, for a screenshot:
 
@@ -132,16 +136,21 @@ in the image.
 
 | Path | What |
 | --- | --- |
-| `Sources/AgyMeterCore` | Finds and runs `agy`, parses its answer, does the pace math. No UI. |
-| `Sources/AgyMeter` | The SwiftUI menu bar app. |
-| `Tests/AgyMeterCoreTests` | Swift Testing tests, with a recorded `agy usage --json` answer. |
+| `mac/` | The macOS menu bar app, a Swift package. |
+| `mac/Sources/AgyMeterCore/` | Finds and runs `agy`, parses its answer, does the pace math. No UI. |
+| `mac/Sources/AgyMeter/` | The app: `UsageStore` (polling), `LoginItem`, `Snapshot`, and `Views/` with one file per view. |
+| `mac/Tests/AgyMeterCoreTests/` | Swift Testing tests, with a recorded `agy usage --json` answer. |
+| `mac/scripts/` | `build-app.sh` and `test.sh`. |
+| `mac/Resources/Info.plist` | The app bundle's Info.plist. |
+| `firmware/` | (Coming) the Waveshare display's firmware. |
+| `docs/` | (Coming) the Bluetooth message format the app and the display share. |
 
 ## Notes for building with only the Command Line Tools
 
 - SwiftUI's macros (`@State` and the like) ship only with Xcode, so the app
   doesn't use them: it keeps its state in `@Observable` models instead.
 - Swift Testing's macro plugin is in a folder SwiftPM doesn't search;
-  `scripts/test.sh` passes its path to the compiler.
+  `mac/scripts/test.sh` passes its path to the compiler.
 - A `MenuBarExtra` label must stay a plain `Text` (or `Image`). Anything richer,
   such as a `TimelineView`, leaves no menu bar item at all.
 
