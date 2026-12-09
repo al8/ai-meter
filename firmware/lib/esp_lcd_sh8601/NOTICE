@@ -1,0 +1,6 @@
+esp_lcd_sh8601: Espressif's `esp_lcd` driver for SH8601-family AMOLED controllers
+(Apache-2.0, copyright Espressif Systems; see each file's header). Copied
+unchanged from Waveshare's examples for the ESP32-C6-Touch-AMOLED-2.16
+(github.com/waveshareteam/ESP32-C6-Touch-AMOLED-2.16,
+02_Example/Arduino-v3.3.3/08_LVGL_V8_Test/src/externLib), which drive this
+board's panel with it.

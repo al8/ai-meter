@@ -1,6 +1,13 @@
+# Mac app
 .build/
 build/
 .swiftpm/
+
+# Firmware
+.pio/
+compile_commands.json
+
+# Editors and local settings
 .DS_Store
 .vscode/
 .claude/settings.local.json

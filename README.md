@@ -132,6 +132,46 @@ build/AgyMeter.app/Contents/MacOS/AgyMeter --snapshot panel.png
 The renderer can't draw buttons or checkboxes, so they show as placeholders
 in the image.
 
+### Firmware
+
+The firmware is for the Waveshare ESP32-C6-Touch-AMOLED-2.16: a 480×480
+AMOLED on an ESP32-C6, which has no PSRAM, so the screen is drawn in strips
+from internal RAM. It's a PlatformIO project, with the platform and library
+versions pinned in `firmware/platformio.ini`. For now it shows demo data;
+readings from the Mac over Bluetooth LE come next.
+
+```sh
+cd firmware
+pio run                  # build
+pio run -t upload        # build and flash the board over USB
+pio device monitor       # its serial log
+```
+
+If `pio` isn't on your `PATH`, it's at `~/.platformio/penv/bin/pio`.
+
+#### Backing up and restoring the factory demo
+
+Flashing AgyMeter replaces Waveshare's factory demo, and Waveshare doesn't
+publish an image of it. Back up the board's whole 16 MB flash before the first
+flash, and check the copy against the board:
+
+```sh
+esptool --port /dev/cu.usbmodem20301 read-flash 0 0x1000000 waveshare-c6-amoled-216-factory.bin
+esptool --port /dev/cu.usbmodem20301 verify-flash 0 waveshare-c6-amoled-216-factory.bin
+```
+
+To put the factory demo back:
+
+```sh
+esptool --port /dev/cu.usbmodem20301 write-flash 0 waveshare-c6-amoled-216-factory.bin
+```
+
+`esptool` comes with PlatformIO: run it as
+`~/.platformio/penv/bin/python -m esptool`. The port name may differ on your
+Mac; `ls /dev/cu.usbmodem*` lists the candidates. The ESP32-S3 and ESP32-C6
+both show up as the same "USB JTAG/serial debug unit", so check the chip with
+`esptool --port <port> flash-id` before writing.
+
 ## Layout
 
 | Path | What |
@@ -142,7 +182,12 @@ in the image.
 | `mac/Tests/AgyMeterCoreTests/` | Swift Testing tests, with a recorded `agy usage --json` answer. |
 | `mac/scripts/` | `build-app.sh` and `test.sh`. |
 | `mac/Resources/Info.plist` | The app bundle's Info.plist. |
-| `firmware/` | (Coming) the Waveshare display's firmware. |
+| `firmware/` | Firmware for the Waveshare ESP32-C6-Touch-AMOLED-2.16, a PlatformIO project. |
+| `firmware/src/board.h` | The board's pins, from Waveshare's examples. |
+| `firmware/src/display.cpp` | Powers the panel up through the AXP2101 and links it to LVGL. |
+| `firmware/src/ui.cpp` | The meter screen. |
+| `firmware/src/reading.cpp` | Pace, colour and formatting rules, the same as the Mac app's. |
+| `firmware/lib/esp_lcd_sh8601/` | Espressif's panel driver (Apache-2.0), copied from Waveshare's examples. |
 | `docs/` | (Coming) the Bluetooth message format the app and the display share. |
 
 ## Notes for building with only the Command Line Tools
@@ -156,8 +201,10 @@ in the image.
 
 ## Roadmap
 
-A desk display on a Waveshare ESP32-S3-Touch-AMOLED-2.16, fed over Bluetooth
-LE by a bridge built on `AgyMeterCore`.
+The Waveshare ESP32-C6-Touch-AMOLED-2.16 desk display, fed over Bluetooth LE
+by a bridge built on `AgyMeterCore`: the message format in `docs/`, the
+Bluetooth side of the Mac app in a new `AgyMeterBLE` target, and the
+receiving side in the firmware.
 
 Inspired by [Clawdmeter](https://github.com/HermannBjorgvin/Clawdmeter); no
 code is shared with it.
