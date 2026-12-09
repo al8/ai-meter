@@ -60,6 +60,7 @@ struct BucketRow: View {
                 paceMark: bucket.elapsedFraction(at: now).map { 1 - $0 },
                 tint: tint
             )
+            .help(barHelp)
             Text(detail).font(.caption2).foregroundStyle(.secondary)
         }
     }
@@ -68,6 +69,26 @@ struct BucketRow: View {
         if pace == .exhausted || bucket.remaining < 0.2 { return .red }
         if pace == .ahead || bucket.remaining < 0.5 { return .orange }
         return .green
+    }
+
+    /// The bar's tooltip: what's left, where the pace line is, and what
+    /// that means for this limit.
+    private var barHelp: String {
+        let left = Format.percent(bucket.remaining)
+        switch pace {
+        case .notStarted:
+            return "\(left) left. This window hasn't started: it's full until you use it."
+        case .exhausted:
+            return "Used up. It refills when the window resets."
+        case .unknown:
+            return "\(left) left. There's no reset time, so pace can't be judged."
+        case .onPace, .ahead:
+            let line = bucket.elapsedFraction(at: now).map { " The line marks \(Format.percent(1 - $0)): what you'd have left by now at an even pace." } ?? ""
+            let verdict = pace == .ahead
+                ? "You're using it faster than time is passing: at this rate it runs out before the reset."
+                : "You're on track to last until the reset."
+            return "\(left) left.\(line) \(verdict)"
+        }
     }
 
     private var detail: String {
@@ -87,23 +108,32 @@ struct QuotaBar: View {
     let paceMark: Double?
     let tint: Color
 
+    /// Every bar is this tall, with or without a pace marker.
+    static let height: CGFloat = 12
+
     var body: some View {
         GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(.quaternary)
-                Capsule()
-                    .fill(tint)
-                    .frame(width: remaining > 0 ? max(geo.size.width * remaining, 6) : 0)
-                if let paceMark {
-                    RoundedRectangle(cornerRadius: 1)
-                        .fill(.primary.opacity(0.75))
-                        .frame(width: 2, height: geo.size.height + 6)
-                        .offset(x: min(max(geo.size.width * paceMark - 1, 0), geo.size.width - 2))
-                        .help("Pace: where this bar would be if usage matched elapsed time")
+            let width = geo.size.width
+            // The fill and the marker are overlays, so neither can change the
+            // bar's size: an earlier version stretched every bar that had a
+            // marker to the marker's height.
+            Capsule()
+                .fill(.quaternary)
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .fill(tint)
+                        .frame(width: remaining > 0 ? max(width * remaining, Self.height) : 0)
                 }
-            }
+                .overlay(alignment: .leading) {
+                    if let paceMark {
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill(.primary.opacity(0.75))
+                            .frame(width: 2)
+                            .offset(x: min(max(width * paceMark - 1, 0), width - 2))
+                    }
+                }
         }
-        .frame(height: 6)
+        .frame(height: Self.height)
         .padding(.vertical, 3)
     }
 }

@@ -13,6 +13,11 @@ struct AgyMeterApp: App {
     private let loginItem = LoginItem()
 
     init() {
+        // Tooltips (the bars explain themselves on hover) appear after 50 ms
+        // instead of the system's second or so. AppKit reads this setting,
+        // in milliseconds, for the whole app. Registered defaults aren't
+        // saved, so nothing is written to the app's preferences.
+        UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": 50])
         display = DisplayLink()
         store = UsageStore(display: display)
         display.start()

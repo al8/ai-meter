@@ -10,8 +10,10 @@ a card for
 each model group (Gemini, Claude/GPT). Each card shows:
 
 - the 5-hour and weekly limits, each as a bar of what's left
-- a pace marker where the bar would be if usage kept pace with the window's
-  elapsed time; the bar turns amber when you're ahead of it
+- a pace marker: a thin vertical line where the bar would be if you'd used
+  quota at an even rate so far. Fill past the line means you're on track;
+  fill short of it means you're on course to run out, and the bar turns
+  amber. Hover over a bar for what it means right now (see [Pace](#pace))
 - when each limit resets
 
 The panel also has Refresh, Start at login and Quit, and a line saying
@@ -104,10 +106,25 @@ nothing; it re-checks the time:
 
 ### Pace
 
-Each bar has a marker for where it would be if you used quota at an even
-rate across the window. One hour into a 5-hour window, 20% of the window has
-passed, so the marker sits at 80% left. A bar more than 5 points below its
-marker is ahead of pace.
+Each bar has a pace marker: a thin vertical line showing where the bar would
+be if you'd used quota at an even rate since the window started. One hour
+into a 5-hour window, 20% of the window has passed, so the line sits at 80%
+left. The line moves left as time passes; the fill moves left as you use
+quota.
+
+- **Fill past the line:** you're using quota more slowly than time is
+  passing, and on track to have some left when the window resets.
+- **Fill short of the line:** you're using it faster than time is passing,
+  and at this rate it runs out before the reset. More than 5 points short
+  counts as ahead of pace: the bar turns amber and the line under it says
+  "Ahead of pace".
+
+For example, with 21 minutes of a 5-hour window left, about 93% of it has
+passed, so the line sits at 7% left; a bar at 85% left is far past it.
+
+Hovering over a bar shows the same in words, for that limit: what's left,
+where the line is, and whether you're on track. The desk display draws the
+same line on its bars.
 
 The bar's colour:
 
