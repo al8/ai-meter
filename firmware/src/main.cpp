@@ -8,6 +8,8 @@
 #include <string.h>
 
 #include "ble.h"
+#include "brightness.h"
+#include "buttons.h"
 #include "display.h"
 #include "protocol.h"
 #include "reading.h"
@@ -103,7 +105,8 @@ void setup() {
     Serial.println("agymeter: display failed to start");
     return;
   }
-  display_set_brightness(180);
+  brightness_begin();
+  buttons_begin();
   Serial.printf("agymeter: display ok, free heap %u, largest block %u\n",
                 ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 
@@ -118,6 +121,21 @@ void setup() {
 void loop() {
   uint32_t now = millis();
   takeMessages(now);
+
+  switch (Button pressed = buttons_poll(now)) {
+    case Button::Power: {
+      int level = brightness_step();
+      Serial.printf("agymeter: brightness level %d of %d\n", level + 1, agy::kBrightnessLevels);
+      break;
+    }
+    case Button::Minus:
+    case Button::Plus:
+      // Not used yet: put their behaviour here.
+      Serial.printf("agymeter: %s pressed\n", button_name(pressed));
+      break;
+    case Button::None:
+      break;
+  }
   if (now - lastRedrawMs >= kRedrawEveryMs) {
     ui_show(reading, now);
     lastRedrawMs = now;

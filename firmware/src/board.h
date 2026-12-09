@@ -25,3 +25,18 @@ constexpr uint8_t I2C_ADDR_PMU = 0x34;
 constexpr uint8_t I2C_ADDR_TOUCH = 0x5A;
 constexpr int PIN_TOUCH_RESET = 11;
 constexpr int PIN_TOUCH_INT = 5;
+
+// The three side buttons, left to right as labelled, from the schematic's
+// KEYS block (files.waveshare.com/wiki/ESP32-C6-Touch-AMOLED-2.16/
+// ESP32-C6-Touch-AMOLED-2.16-Schematic.pdf). Each has a 10 kΩ pull-up.
+//
+// "BOOT/-" (Key1): GPIO 9, low when pressed. Held at power-up it selects
+//   download mode, so it's only read once running.
+// "PWR" (Key2): the AXP2101's PWRON. A BSS138 mirrors it onto GPIO 18, which
+//   reads high while it's pressed. A long hold powers the board off.
+// "+/KEY" (Key3): GPIO 10, low when pressed. The schematic's GPIO table
+//   lists GPIO 10 as LCD_RESET, but the display connector takes its reset
+//   from ALDO3 (see power.h), and GPIO 10 is only ever read here.
+constexpr int PIN_BUTTON_MINUS = 9;
+constexpr int PIN_BUTTON_POWER = 18;
+constexpr int PIN_BUTTON_PLUS = 10;

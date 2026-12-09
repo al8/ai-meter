@@ -1,21 +1,17 @@
 #include "display.h"
 
 #include <Arduino.h>
-#include <Wire.h>
 #include <driver/spi_master.h>
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
 #include <lvgl.h>
 
-#define XPOWERS_CHIP_AXP2101
-#include <XPowersLib.h>
-
 #include "board.h"
 #include "esp_lcd_sh8601.h"
+#include "power.h"
 
 namespace {
 
-XPowersPMU pmu;
 esp_lcd_panel_io_handle_t panelIo = nullptr;
 esp_lcd_panel_handle_t panel = nullptr;
 
@@ -63,31 +59,6 @@ const sh8601_lcd_init_cmd_t kInitCommands[] = {
 // Over QSPI a command goes out as 0x02, the command byte, then a zero byte.
 constexpr uint32_t qspiCommand(uint8_t cmd) { return (0x02u << 24) | (uint32_t(cmd) << 8); }
 
-bool powerOn() {
-  if (!pmu.begin(Wire, I2C_ADDR_PMU, PIN_I2C_SDA, PIN_I2C_SCL)) return false;
-  // Rails and charging as Waveshare's examples set them.
-  pmu.setVbusCurrentLimit(XPOWERS_AXP2101_VBUS_CUR_LIM_2000MA);
-  pmu.setDC1Voltage(3300);
-  pmu.setALDO1Voltage(3300);
-  pmu.setALDO2Voltage(3300);
-  pmu.setALDO3Voltage(3300);
-  pmu.setALDO4Voltage(3300);
-  pmu.setPrechargeCurr(XPOWERS_AXP2101_PRECHARGE_50MA);
-  pmu.setChargerConstantCurr(XPOWERS_AXP2101_CHG_CUR_500MA);
-  pmu.setChargerTerminationCurr(XPOWERS_AXP2101_CHG_ITERM_50MA);
-  return true;
-}
-
-// The panel has no reset pin; cycling its ALDO3 supply resets it.
-void resetPanel() {
-  pmu.enableALDO3();
-  delay(100);
-  pmu.disableALDO3();
-  delay(100);
-  pmu.enableALDO3();
-  delay(100);
-}
-
 // The panel takes windows that start on an even pixel and end on an odd
 // one, so widen every area LVGL redraws to match.
 void roundArea(lv_disp_drv_t*, lv_area_t* area) {
@@ -120,7 +91,7 @@ bool onColorSent(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, void
 }  // namespace
 
 bool display_begin() {
-  if (!powerOn()) {
+  if (!power_begin()) {
     Serial.println("agymeter: AXP2101 power chip not found");
     return false;
   }
@@ -164,7 +135,7 @@ bool display_begin() {
   dev.vendor_config = &vendor;
   CHECK(esp_lcd_new_panel_sh8601(panelIo, &dev, &panel));
 
-  resetPanel();
+  power_reset_panel();
   CHECK(esp_lcd_panel_init(panel));
 
   auto* stripA = static_cast<lv_color_t*>(heap_caps_malloc(stripBytes, MALLOC_CAP_DMA));

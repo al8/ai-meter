@@ -4,6 +4,7 @@
 
 #include <string>
 
+#include "brightness.h"
 #include "protocol.h"
 #include "reading.h"
 
@@ -116,6 +117,15 @@ void test_formatting_matches_the_mac() {
   TEST_ASSERT_EQUAL_STRING("91%", s);
 }
 
+void test_brightness_steps_and_wraps() {
+  // Four rising levels, starting near the middle.
+  TEST_ASSERT_EQUAL(4, kBrightnessLevels);
+  for (int i = 1; i < kBrightnessLevels; i++) TEST_ASSERT_TRUE(kBrightness[i] > kBrightness[i - 1]);
+  TEST_ASSERT_TRUE(kDefaultBrightnessLevel > 0 && kDefaultBrightnessLevel < kBrightnessLevels - 1);
+  TEST_ASSERT_EQUAL(3, nextBrightnessLevel(2));
+  TEST_ASSERT_EQUAL(0, nextBrightnessLevel(3));  // brightest wraps to dimmest
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parses_the_protocol_example);
@@ -126,5 +136,6 @@ int main() {
   RUN_TEST(test_countdown_runs_from_arrival);
   RUN_TEST(test_pace_and_tint_match_the_mac);
   RUN_TEST(test_formatting_matches_the_mac);
+  RUN_TEST(test_brightness_steps_and_wraps);
   return UNITY_END();
 }

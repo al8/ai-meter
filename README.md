@@ -133,6 +133,11 @@ and what the display shows about the link, are in
   right between readings.
 - The Mac app finds the display by its service, remembers it, and reconnects when the
   link drops. There's no pairing: a reading isn't secret.
+- The display has three side buttons, labelled "BOOT/-", "PWR" and "+/KEY".
+  PWR, in the middle, steps through four brightness levels, up to 80% of
+  the panel's maximum and then back to the dimmest. It starts on the third,
+  and remembers the level you choose. Holding PWR for several seconds powers
+  the board off. The - and + buttons are read but don't do anything yet.
 
 ## Build and run
 
@@ -211,7 +216,10 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | `mac/Resources/Info.plist` | The app bundle's Info.plist. |
 | `firmware/` | Firmware for the Waveshare ESP32-C6-Touch-AMOLED-2.16, a PlatformIO project. |
 | `firmware/src/board.h` | The board's pins, from Waveshare's examples. |
-| `firmware/src/display.cpp` | Powers the panel up through the AXP2101 and links it to LVGL. |
+| `firmware/src/display.cpp` | Starts the panel and links it to LVGL. |
+| `firmware/src/power.cpp` | The AXP2101 power chip: supply rails and the panel's reset. |
+| `firmware/src/buttons.cpp` | The three side buttons (GPIO 9, 18 and 10), debounced. |
+| `firmware/src/brightness.cpp` | The four brightness levels, saved on the board. |
 | `firmware/src/ui.cpp` | The meter screen. |
 | `firmware/src/reading.cpp` | Pace, colour and formatting rules, the same as the Mac app's. |
 | `firmware/src/ble.cpp` | The Bluetooth LE service the Mac writes to. |
