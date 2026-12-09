@@ -3,8 +3,9 @@
 A macOS menu bar meter for your Google Antigravity quota.
 
 The menu bar shows how much Gemini quota is left, such as `91%`: the lower
-of its 5-hour and weekly limits. It shows `?%` when a refresh fails; the
-panel says why. Click it to open a panel with a card for
+of its 5-hour and weekly limits. It updates about once a minute, and shows
+`?%` when a refresh fails; the panel says why. Click it to open a panel with
+a card for
 each model group (Gemini, Claude/GPT). Each card shows:
 
 - the 5-hour and weekly limits, each as a bar of what's left
@@ -14,16 +15,99 @@ each model group (Gemini, Claude/GPT). Each card shows:
 
 The panel also has Refresh, Start at login and Quit.
 
-Usage is read with the Antigravity CLI's own `agy usage --json` once a minute,
-on wake, and when the panel opens. AgyMeter only reads; it never changes
-anything in Antigravity.
-
 ## Requirements
 
 - macOS 14 or later
 - Antigravity, with its CLI at `~/.gemini/bin/agy` and you signed in. Check
   with `agy usage`. If the CLI is somewhere else, set `AGY_PATH`.
 - Swift 6 (Xcode or the Command Line Tools) to build
+
+## How it works
+
+### Where the numbers come from
+
+AgyMeter runs the Antigravity CLI's own quota command, `agy usage --json`,
+and reads its answer. AgyMeter only reads; it never changes anything in
+Antigravity, and it never handles your Google sign-in: `agy` does that
+itself. The answer lists model groups. Models in a group share their limits:
+
+```text
+Gemini Models          Gemini 4 Neon, Gemini 4 Carbon, …
+  5-hour limit         95% left, resets 2026-12-09T23:42:34Z
+  weekly limit         97% left, resets 2026-12-13T04:31:16Z
+Claude and GPT models  Claude Opus 5.5, Claude Sonnet 5.5
+  5-hour limit         100% left, no reset time
+  weekly limit         100% left, no reset time
+```
+
+A limit with no reset time hasn't started its window: nothing has been used
+since it last refilled.
+
+AgyMeter doesn't call Antigravity's internal language server. Its API needs a
+token the app passes privately, so outside tools get turned away.
+
+### When it refreshes
+
+| Trigger | When |
+| --- | --- |
+| Regular poll | 60 seconds after the previous poll finishes |
+| Mac wakes from sleep | Straight away |
+| You open the panel | Straight away, unless the last refresh attempt was under 20 seconds ago |
+| Refresh button | Straight away |
+
+A run of `agy usage` takes about 3 seconds, so the regular poll brings a new
+reading about every 63 seconds. At worst the numbers are about a minute
+behind your usage; opening the panel catches them up.
+
+- **Refreshes never overlap.** A trigger that fires while a refresh is running
+  is skipped, not queued.
+- **Failures aren't retried early.** A run still going after 30 seconds is
+  stopped. A failed refresh shows `?%`, and the next try is the next poll
+  or any other trigger.
+
+To poll more or less often, change `pollInterval` in
+`Sources/AgyMeter/UsageStore.swift` and rebuild. Each run is light, so 30
+seconds would be fine.
+
+AgyMeter is a menu bar app, so it doesn't get your shell's `PATH`. It
+looks for `agy` in this order: `$AGY_PATH`, `~/.gemini/bin/agy`,
+`/opt/homebrew/bin/agy`, `/usr/local/bin/agy`, then the inherited `PATH`.
+
+### The menu bar number
+
+The number is what's left of Gemini's tightest limit: the lower of its
+5-hour and weekly limits, rounded down so it never reads more than you have.
+The other groups are in the panel only.
+
+| Shows | Means |
+| --- | --- |
+| `91%` | 91% of Gemini's tightest limit is left. |
+| `…` | The first reading hasn't arrived yet. |
+| `?%` | The last refresh failed. The panel says why and keeps showing the last good reading, if there was one. |
+
+Between refreshes, the display still updates every 30 seconds. It fetches
+nothing; it re-checks the time:
+
+- The panel's reset countdowns move on.
+- A limit whose reset time has passed reads as full and not started, without
+  waiting for the next reading.
+
+### Pace
+
+Each bar has a marker for where it would be if you used quota at an even
+rate across the window. One hour into a 5-hour window, 20% of the window has
+passed, so the marker sits at 80% left. A bar more than 5 points below its
+marker is ahead of pace.
+
+The bar's colour:
+
+| Colour | When |
+| --- | --- |
+| Green | At least 50% left, and not ahead of pace |
+| Amber | Under 50% left, or ahead of pace |
+| Red | Under 20% left, or used up |
+
+A limit that hasn't started has no marker.
 
 ## Build and run
 
