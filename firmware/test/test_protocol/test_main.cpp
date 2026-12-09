@@ -5,6 +5,7 @@
 #include <string>
 
 #include "brightness.h"
+#include "orientation.h"
 #include "protocol.h"
 #include "reading.h"
 
@@ -126,6 +127,33 @@ void test_brightness_steps_and_wraps() {
   TEST_ASSERT_EQUAL(0, nextBrightnessLevel(3));  // brightest wraps to dimmest
 }
 
+void test_orientation_from_gravity() {
+  using O = Orientation;
+  TEST_ASSERT_EQUAL(int(O::Upright), int(classifyOrientation(0.02f, 0.98f, O::UpsideDown)));
+  TEST_ASSERT_EQUAL(int(O::UpsideDown), int(classifyOrientation(-0.05f, -0.97f, O::Upright)));
+  TEST_ASSERT_EQUAL(int(O::ClockwiseTurn), int(classifyOrientation(0.99f, 0.1f, O::Upright)));
+  TEST_ASSERT_EQUAL(int(O::CounterclockwiseTurn), int(classifyOrientation(-0.99f, 0.1f, O::Upright)));
+  // Flat on a table, near a diagonal, or barely tilted: keep what we have.
+  TEST_ASSERT_EQUAL(int(O::ClockwiseTurn), int(classifyOrientation(0.05f, 0.03f, O::ClockwiseTurn)));
+  TEST_ASSERT_EQUAL(int(O::Upright), int(classifyOrientation(0.68f, 0.70f, O::Upright)));
+  TEST_ASSERT_EQUAL(int(O::Upright), int(classifyOrientation(0.0f, -0.4f, O::Upright)));
+}
+
+void test_orientation_settles_before_turning() {
+  OrientationTracker t;
+  TEST_ASSERT_EQUAL(int(Orientation::Upright), int(t.current()));
+  TEST_ASSERT_FALSE(t.update(0.0f, -1.0f, 1000));          // upside down seen
+  TEST_ASSERT_FALSE(t.update(0.0f, -1.0f, 1000 + kSettleMs - 1));
+  TEST_ASSERT_TRUE(t.update(0.0f, -1.0f, 1000 + kSettleMs));  // held long enough
+  TEST_ASSERT_EQUAL(int(Orientation::UpsideDown), int(t.current()));
+  TEST_ASSERT_FALSE(t.update(0.0f, -1.0f, 2000));          // no change, no event
+  // A brief wobble doesn't turn it.
+  TEST_ASSERT_FALSE(t.update(1.0f, 0.0f, 3000));
+  TEST_ASSERT_FALSE(t.update(0.0f, -1.0f, 3100));
+  TEST_ASSERT_FALSE(t.update(1.0f, 0.0f, 3200 + kSettleMs - 50));
+  TEST_ASSERT_EQUAL(int(Orientation::UpsideDown), int(t.current()));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parses_the_protocol_example);
@@ -137,5 +165,7 @@ int main() {
   RUN_TEST(test_pace_and_tint_match_the_mac);
   RUN_TEST(test_formatting_matches_the_mac);
   RUN_TEST(test_brightness_steps_and_wraps);
+  RUN_TEST(test_orientation_from_gravity);
+  RUN_TEST(test_orientation_settles_before_turning);
   return UNITY_END();
 }

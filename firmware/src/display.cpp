@@ -30,7 +30,7 @@ const uint8_t kPage00[] = {0x00};
 const uint8_t kRegC4[] = {0x80};
 const uint8_t kPixelFormat565[] = {0x55};
 const uint8_t kTearingOn[] = {0x00};
-const uint8_t kMemoryAccess[] = {0x30};
+const uint8_t kMemoryAccess[] = {0x30};  // upright: see memoryAccessFor
 const uint8_t kBrightnessCtrl[] = {0x20};
 const uint8_t kBrightness[] = {0xFF};
 const uint8_t kHbmBrightness[] = {0xFF};
@@ -58,6 +58,23 @@ const sh8601_lcd_init_cmd_t kInitCommands[] = {
 
 // Over QSPI a command goes out as 0x02, the command byte, then a zero byte.
 constexpr uint32_t qspiCommand(uint8_t cmd) { return (0x02u << 24) | (uint32_t(cmd) << 8); }
+
+// The panel's memory access register (MADCTL, 0x36) for each orientation,
+// as measured on this board by Clawdmeter's port (see orientation.h). The
+// panel turns the picture itself: MV swaps rows and columns, MX and MY
+// mirror them, and ML is kept in all four. The SH8601 driver says it can't
+// swap axes, but this board's panel (a CO5300) can when told directly.
+uint8_t memoryAccessFor(agy::Orientation o) {
+  switch (o) {
+    case agy::Orientation::UpsideDown: return 0xF0;            // MV|MX|MY|ML
+    case agy::Orientation::ClockwiseTurn: return 0x50;         // MX|ML
+    case agy::Orientation::CounterclockwiseTurn: return 0x90;  // MY|ML
+    default: return 0x30;                                      // MV|ML
+  }
+}
+
+// The brightness last set, to restore after a rotation.
+uint8_t brightness = 0;
 
 // The panel takes windows that start on an even pixel and end on an odd
 // one, so widen every area LVGL redraws to match.
@@ -156,5 +173,18 @@ bool display_begin() {
 }
 
 void display_set_brightness(uint8_t level) {
+  brightness = level;
   esp_lcd_panel_io_tx_param(panelIo, qspiCommand(0x51), &level, 1);
+}
+
+void display_set_orientation(agy::Orientation orientation) {
+  // Blank first, so the old picture never shows the wrong way round. A
+  // parameter write waits for any pixels still in flight.
+  uint8_t off = 0;
+  esp_lcd_panel_io_tx_param(panelIo, qspiCommand(0x51), &off, 1);
+  uint8_t madctl = memoryAccessFor(orientation);
+  esp_lcd_panel_io_tx_param(panelIo, qspiCommand(0x36), &madctl, 1);
+  lv_obj_invalidate(lv_scr_act());
+  lv_refr_now(nullptr);
+  esp_lcd_panel_io_tx_param(panelIo, qspiCommand(0x51), &brightness, 1);
 }

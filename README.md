@@ -138,6 +138,11 @@ and what the display shows about the link, are in
   the panel's maximum and then back to the dimmest. It starts on the third,
   and remembers the level you choose. Holding PWR for several seconds powers
   the board off. The - and + buttons are read but don't do anything yet.
+- The picture turns to match how the display is held: upright, upside down
+  or on either side. The motion sensor is read ten times a second, and the
+  display turns once a clear tilt has held for 300 ms; lying flat, it keeps
+  its last orientation. The panel itself does the rotating, so it costs no
+  memory.
 
 ## Build and run
 
@@ -219,13 +224,15 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | `firmware/src/display.cpp` | Starts the panel and links it to LVGL. |
 | `firmware/src/power.cpp` | The AXP2101 power chip: supply rails and the panel's reset. |
 | `firmware/src/buttons.cpp` | The three side buttons (GPIO 9, 18 and 10), debounced. |
+| `firmware/src/imu.cpp` | The QMI8658 motion sensor's accelerometer. |
+| `firmware/src/orientation.cpp` | Which way up the display is, from the accelerometer. |
 | `firmware/src/brightness.cpp` | The four brightness levels, saved on the board. |
 | `firmware/src/ui.cpp` | The meter screen. |
 | `firmware/src/reading.cpp` | Pace, colour and formatting rules, the same as the Mac app's. |
 | `firmware/src/ble.cpp` | The Bluetooth LE service the Mac writes to. |
 | `firmware/src/protocol.cpp` | Parses the Mac's messages. |
 | `firmware/src/main.cpp` | Takes messages, redraws, and keeps the status line current. |
-| `firmware/test/` | Tests for the parser and reading rules, run on this computer. |
+| `firmware/test/` | Tests for the parser, reading rules, brightness and orientation, run on this computer. |
 | `firmware/lib/esp_lcd_sh8601/` | Espressif's panel driver (Apache-2.0), copied from Waveshare's examples. |
 | `docs/protocol.md` | The Bluetooth message format the app and the display share. |
 

@@ -11,6 +11,8 @@
 #include "brightness.h"
 #include "buttons.h"
 #include "display.h"
+#include "imu.h"
+#include "orientation.h"
 #include "protocol.h"
 #include "reading.h"
 #include "ui.h"
@@ -24,12 +26,16 @@ bool everHeard = false;    // a message has arrived since boot
 uint32_t lastMessageMs = 0;
 
 uint32_t lastRedrawMs = 0;
+uint32_t lastTiltCheckMs = 0;
+agy::OrientationTracker orientation;
 uint32_t lastStatusMs = 0;
 char status[64] = "";
 
 // Countdowns move by the minute; 30 s keeps them within half a minute.
 constexpr uint32_t kRedrawEveryMs = 30000;
 constexpr uint32_t kStatusEveryMs = 1000;
+// How often to read the accelerometer for the display's orientation.
+constexpr uint32_t kTiltCheckEveryMs = 100;
 // The Mac sends about once a minute; past this the reading is stale.
 constexpr uint32_t kStaleAfterMs = 5 * 60 * 1000;
 
@@ -107,6 +113,7 @@ void setup() {
   }
   brightness_begin();
   buttons_begin();
+  if (!imu_begin()) Serial.println("agymeter: motion sensor not found; the display stays upright");
   Serial.printf("agymeter: display ok, free heap %u, largest block %u\n",
                 ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 
@@ -139,6 +146,14 @@ void loop() {
   if (now - lastRedrawMs >= kRedrawEveryMs) {
     ui_show(reading, now);
     lastRedrawMs = now;
+  }
+  if (now - lastTiltCheckMs >= kTiltCheckEveryMs) {
+    lastTiltCheckMs = now;
+    float x, y, z;
+    if (imu_read(x, y, z) && orientation.update(x, y, now)) {
+      display_set_orientation(orientation.current());
+      Serial.printf("agymeter: orientation %d (x %.2f, y %.2f)\n", int(orientation.current()), x, y);
+    }
   }
   if (now - lastStatusMs >= kStatusEveryMs) {
     updateStatus(now);
