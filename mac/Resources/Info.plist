@@ -21,6 +21,9 @@
     <!-- Menu bar only: no Dock icon, no app menu. -->
     <key>LSUIElement</key>
     <true/>
+    <!-- Shown when macOS asks to allow Bluetooth. -->
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>AgyMeter sends your Antigravity quota to an AgyMeter desk display over Bluetooth.</string>
     <key>NSHumanReadableCopyright</key>
     <string>Reads Antigravity quota with `agy usage`.</string>
 </dict>

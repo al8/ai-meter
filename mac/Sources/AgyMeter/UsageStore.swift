@@ -1,8 +1,10 @@
 import AppKit
+import AgyMeterBLE
 import AgyMeterCore
 import Observation
 
-/// Polls `agy usage` and holds the latest reading for the views.
+/// Polls `agy usage`, holds the latest reading for the views, and sends each
+/// result to the display.
 @MainActor @Observable
 final class UsageStore {
     /// The last good reading. Kept when a later poll fails, so the meters
@@ -18,13 +20,16 @@ final class UsageStore {
     static let tickInterval: Duration = .seconds(30)
 
     private let cli = AgyCLI()
+    /// The display, if there is one; nil in the snapshot.
+    @ObservationIgnored private let display: DisplayLink?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var tickTask: Task<Void, Never>?
     @ObservationIgnored private var wakeObserver: NSObjectProtocol?
 
     /// `polling: false` makes a store that only refreshes when asked, for
     /// the snapshot.
-    init(polling: Bool = true) {
+    init(polling: Bool = true, display: DisplayLink? = nil) {
+        self.display = display
         guard polling else { return }
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -55,11 +60,27 @@ final class UsageStore {
             now = Date()
         }
         do {
-            report = try await cli.fetchUsage()
+            let fresh = try await cli.fetchUsage()
+            report = fresh
             error = nil
+            display?.send(DevicePayload.reading(Self.mainGroupFirst(fresh), at: Date()))
         } catch {
             self.error = error
+            display?.send(DevicePayload.failure(error.summary))
         }
+    }
+
+    /// The group the menu bar shows: Gemini, or the first if none is named so.
+    static func mainGroup(of report: UsageReport) -> QuotaGroup? {
+        report.groups.first { $0.name.localizedCaseInsensitiveContains("gemini") } ?? report.groups.first
+    }
+
+    /// The report with the menu bar's group first: the display shows the
+    /// first group in detail.
+    static func mainGroupFirst(_ report: UsageReport) -> UsageReport {
+        guard let main = mainGroup(of: report) else { return report }
+        let rest = report.groups.filter { $0.id != main.id }
+        return UsageReport(groups: [main] + rest, fetchedAt: report.fetchedAt)
     }
 
     /// Refresh when the panel opens, unless a reading is already fresh.
@@ -75,9 +96,7 @@ final class UsageStore {
     func menuBarText(at now: Date) -> String {
         if error != nil { return "?%" }
         guard let report else { return "…" }
-        guard let group = report.groups.first(where: { $0.name.localizedCaseInsensitiveContains("gemini") })
-                ?? report.groups.first,
-              let tightest = group.tightest(at: now)
+        guard let group = Self.mainGroup(of: report), let tightest = group.tightest(at: now)
         else { return "?%" }
         return Format.percent(tightest.remaining)
     }

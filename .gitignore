@@ -6,6 +6,7 @@ build/
 # Firmware
 .pio/
 compile_commands.json
+.cache/
 
 # Editors and local settings
 .DS_Store

@@ -1,0 +1,130 @@
+// Runs on this computer: pio test -e native
+#include <string.h>
+#include <unity.h>
+
+#include <string>
+
+#include "protocol.h"
+#include "reading.h"
+
+using namespace agy;
+
+namespace {
+
+// The Mac app's encoder produces exactly this (mac/Tests/AgyMeterCoreTests/
+// DevicePayloadTests.swift, encodesTheProtocolExample): keep them in step.
+const char* kExample =
+    R"({"g":[{"b":[{"r":912,"t":192,"w":300},{"r":951,"t":4800,"w":10080}],"n":"Gemini"},)"
+    R"({"b":[{"r":1000,"t":-1,"w":300},{"r":1000,"t":-1,"w":10080}],"n":"Claude/GPT"}],"v":1})";
+
+Message parse(const std::string& json, Reading& r, char* error = nullptr, size_t errorSize = 0) {
+  static char scratch[64];
+  if (!error) {
+    error = scratch;
+    errorSize = sizeof scratch;
+  }
+  return parseMessage(json.data(), json.size(), r, error, errorSize);
+}
+
+}  // namespace
+
+void setUp() {}
+void tearDown() {}
+
+void test_parses_the_protocol_example() {
+  Reading r;
+  TEST_ASSERT_EQUAL(int(Message::Reading), int(parse(kExample, r)));
+  TEST_ASSERT_TRUE(r.ok);
+  TEST_ASSERT_EQUAL(2, r.groupCount);
+
+  const Group& gemini = r.groups[0];
+  TEST_ASSERT_EQUAL_STRING("Gemini", gemini.name);
+  TEST_ASSERT_TRUE(gemini.fiveHour.present);
+  TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.912f, gemini.fiveHour.remaining);
+  TEST_ASSERT_EQUAL(192, gemini.fiveHour.resetMinutes);
+  TEST_ASSERT_EQUAL(300, gemini.fiveHour.windowMinutes);
+  TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.951f, gemini.weekly.remaining);
+  TEST_ASSERT_EQUAL(4800, gemini.weekly.resetMinutes);
+
+  const Group& third = r.groups[1];
+  TEST_ASSERT_EQUAL_STRING("Claude/GPT", third.name);
+  TEST_ASSERT_EQUAL(-1, third.fiveHour.resetMinutes);
+  TEST_ASSERT_EQUAL(int(Pace::NotStarted), int(pace(third.fiveHour)));
+}
+
+void test_failure_message() {
+  Reading r;
+  char error[64];
+  TEST_ASSERT_EQUAL(int(Message::Failure),
+                    int(parse(R"({"e":"agy usage timed out","v":1})", r, error, sizeof error)));
+  TEST_ASSERT_EQUAL_STRING("agy usage timed out", error);
+}
+
+void test_rejects_what_isnt_a_v1_message() {
+  Reading r;
+  TEST_ASSERT_EQUAL(int(Message::Invalid), int(parse("not json", r)));
+  TEST_ASSERT_EQUAL(int(Message::Invalid), int(parse("", r)));
+  TEST_ASSERT_EQUAL(int(Message::Invalid), int(parse(R"({"v":2,"g":[]})", r)));
+  TEST_ASSERT_EQUAL(int(Message::Invalid), int(parse(R"({"v":1})", r)));
+  std::string tooLong = R"({"v":1,"e":")" + std::string(300, 'x') + R"("})";
+  TEST_ASSERT_EQUAL(int(Message::Invalid), int(parse(tooLong, r)));
+}
+
+void test_clamps_and_skips_unknown_windows() {
+  Reading r;
+  parse(R"({"v":1,"g":[{"n":"G","b":[{"w":300,"r":1500,"t":10},{"w":60,"r":5,"t":5}]}]})", r);
+  TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.0f, r.groups[0].fiveHour.remaining);
+  TEST_ASSERT_FALSE(r.groups[0].weekly.present);  // a 60-minute window is skipped
+}
+
+void test_keeps_at_most_four_groups_and_cuts_names() {
+  Reading r;
+  parse(R"({"v":1,"g":[{"n":"a"},{"n":"b"},{"n":"c"},{"n":"d"},{"n":"e"}]})", r);
+  TEST_ASSERT_EQUAL(kMaxGroups, r.groupCount);
+  parse(R"({"v":1,"g":[{"n":"abcdefghijklmnopqrstuvwxyz0123"}]})", r);
+  TEST_ASSERT_EQUAL(23, strlen(r.groups[0].name));
+}
+
+void test_countdown_runs_from_arrival() {
+  Bucket b{true, 0.5f, 10, 300};
+  TEST_ASSERT_EQUAL(7, current(b, 3 * 60000).resetMinutes);
+  Bucket passed = current(b, 10 * 60000);
+  TEST_ASSERT_EQUAL(-1, passed.resetMinutes);
+  TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.0f, passed.remaining);
+}
+
+void test_pace_and_tint_match_the_mac() {
+  // 1 hour into a 5-hour window: 20% elapsed.
+  TEST_ASSERT_EQUAL(int(Pace::OnPace), int(pace(Bucket{true, 0.76f, 240, 300})));
+  TEST_ASSERT_EQUAL(int(Pace::Ahead), int(pace(Bucket{true, 0.70f, 240, 300})));
+  TEST_ASSERT_EQUAL(int(Pace::Exhausted), int(pace(Bucket{true, 0.0f, 240, 300})));
+  Bucket low{true, 0.19f, 10, 300};
+  TEST_ASSERT_EQUAL(int(Tint::Red), int(tint(low, pace(low))));
+}
+
+void test_formatting_matches_the_mac() {
+  char s[16];
+  formatDuration(0, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("<1m", s);
+  formatDuration(4 * 60 + 10, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("4h 10m", s);
+  formatDuration(3 * 1440 + 8 * 60, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("3d 8h", s);
+  formatPercent(0.995f, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("99%", s);
+  formatPercent(0.912f, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("91%", s);
+}
+
+int main() {
+  UNITY_BEGIN();
+  RUN_TEST(test_parses_the_protocol_example);
+  RUN_TEST(test_failure_message);
+  RUN_TEST(test_rejects_what_isnt_a_v1_message);
+  RUN_TEST(test_clamps_and_skips_unknown_windows);
+  RUN_TEST(test_keeps_at_most_four_groups_and_cuts_names);
+  RUN_TEST(test_countdown_runs_from_arrival);
+  RUN_TEST(test_pace_and_tint_match_the_mac);
+  RUN_TEST(test_formatting_matches_the_mac);
+  return UNITY_END();
+}

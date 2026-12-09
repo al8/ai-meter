@@ -1,0 +1,63 @@
+#include "protocol.h"
+
+#include <ArduinoJson.h>
+#include <string.h>
+
+namespace agy {
+
+namespace {
+
+constexpr int kFiveHourMinutes = 300;
+constexpr int kWeekMinutes = 7 * 24 * 60;
+
+void copyText(const char* text, char* out, size_t size) {
+  if (size == 0) return;
+  strncpy(out, text ? text : "", size - 1);
+  out[size - 1] = '\0';
+}
+
+}  // namespace
+
+Message parseMessage(const char* data, size_t length, Reading& reading, char* error,
+                     size_t errorSize) {
+  if (length == 0 || length > kMaxMessageBytes) return Message::Invalid;
+
+  JsonDocument doc;
+  if (deserializeJson(doc, data, length)) return Message::Invalid;
+  if (doc["v"] != 1) return Message::Invalid;
+
+  if (doc["e"].is<const char*>()) {
+    copyText(doc["e"].as<const char*>(), error, errorSize);
+    return Message::Failure;
+  }
+
+  JsonArrayConst groups = doc["g"].as<JsonArrayConst>();
+  if (groups.isNull()) return Message::Invalid;
+
+  Reading r;
+  r.ok = true;
+  for (JsonObjectConst g : groups) {
+    if (r.groupCount == kMaxGroups) break;
+    Group& group = r.groups[r.groupCount++];
+    copyText(g["n"] | "", group.name, sizeof group.name);
+    for (JsonObjectConst b : g["b"].as<JsonArrayConst>()) {
+      int window = b["w"] | 0;
+      Bucket bucket;
+      bucket.present = true;
+      bucket.windowMinutes = window;
+      int thousandths = b["r"] | 0;
+      if (thousandths < 0) thousandths = 0;
+      if (thousandths > 1000) thousandths = 1000;
+      bucket.remaining = thousandths / 1000.0f;
+      int minutes = b["t"] | -1;
+      bucket.resetMinutes = minutes < 0 ? -1 : minutes;
+      // Limits are told apart by their window; any other window is skipped.
+      if (window == kFiveHourMinutes) group.fiveHour = bucket;
+      else if (window == kWeekMinutes) group.weekly = bucket;
+    }
+  }
+  reading = r;
+  return Message::Reading;
+}
+
+}  // namespace agy

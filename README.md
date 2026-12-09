@@ -1,6 +1,7 @@
 # AgyMeter
 
-A macOS menu bar meter for your Google Antigravity quota.
+A macOS menu bar meter for your Google Antigravity quota, and a desk
+display that shows the same numbers.
 
 The menu bar shows how much Gemini quota is left, such as `91%`: the lower
 of its 5-hour and weekly limits. It updates about once a minute, and shows
@@ -13,7 +14,13 @@ each model group (Gemini, Claude/GPT). Each card shows:
   elapsed time; the bar turns amber when you're ahead of it
 - when each limit resets
 
-The panel also has Refresh, Start at login and Quit.
+The panel also has Refresh, Start at login and Quit, and a line saying
+whether the desk display is connected.
+
+The desk display is a Waveshare ESP32-C6-Touch-AMOLED-2.16 running this
+repo's firmware. The Mac app sends it each reading over Bluetooth LE; it shows
+Gemini's limits in detail, a line for each other group, and the state of its
+link to the Mac.
 
 ## Requirements
 
@@ -21,6 +28,9 @@ The panel also has Refresh, Start at login and Quit.
 - Antigravity, with its CLI at `~/.gemini/bin/agy` and you signed in. Check
   with `agy usage`. If the CLI is somewhere else, set `AGY_PATH`.
 - Swift 6 (Xcode or the Command Line Tools) to build
+- For the desk display: the Waveshare board, PlatformIO to build and flash
+  its firmware, and Bluetooth allowed for AgyMeter (macOS asks the first
+  time it runs)
 
 ## How it works
 
@@ -109,6 +119,21 @@ The bar's colour:
 
 A limit that hasn't started has no marker.
 
+### The desk display
+
+The Mac app and the display talk over Bluetooth LE: the app writes each
+reading as a small JSON object to the display's own service. The format,
+and what the display shows about the link, are in
+[docs/protocol.md](docs/protocol.md).
+
+- The Mac sends a reading after every refresh, failed ones included, and
+  again as soon as it connects, so a display that was out of range catches
+  up.
+- The display counts the reset times down itself, so its countdowns stay
+  right between readings.
+- The Mac app finds the display by its service, remembers it, and reconnects when the
+  link drops. There's no pairing: a reading isn't secret.
+
 ## Build and run
 
 The Mac app is a Swift package in `mac/`. Build and test from there:
@@ -137,14 +162,15 @@ in the image.
 The firmware is for the Waveshare ESP32-C6-Touch-AMOLED-2.16: a 480×480
 AMOLED on an ESP32-C6, which has no PSRAM, so the screen is drawn in strips
 from internal RAM. It's a PlatformIO project, with the platform and library
-versions pinned in `firmware/platformio.ini`. For now it shows demo data;
-readings from the Mac over Bluetooth LE come next.
+versions pinned in `firmware/platformio.ini`. It shows `?%` and "Waiting
+for the Mac" until the Mac app connects and sends a reading.
 
 ```sh
 cd firmware
-pio run                  # build
-pio run -t upload        # build and flash the board over USB
-pio device monitor       # its serial log
+pio run -e waveshare-c6-amoled-216              # build
+pio run -e waveshare-c6-amoled-216 -t upload    # build and flash the board over USB
+pio test -e native                              # the parser and reading rules, on this computer
+pio device monitor                              # its serial log
 ```
 
 If `pio` isn't on your `PATH`, it's at `~/.platformio/penv/bin/pio`.
@@ -177,8 +203,9 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | Path | What |
 | --- | --- |
 | `mac/` | The macOS menu bar app, a Swift package. |
-| `mac/Sources/AgyMeterCore/` | Finds and runs `agy`, parses its answer, does the pace math. No UI. |
-| `mac/Sources/AgyMeter/` | The app: `UsageStore` (polling), `LoginItem`, `Snapshot`, and `Views/` with one file per view. |
+| `mac/Sources/AgyMeterCore/` | Finds and runs `agy`, parses its answer, does the pace math, and builds the display's messages (`DevicePayload`). No UI, no Bluetooth. |
+| `mac/Sources/AgyMeterBLE/` | `DisplayLink`: finds the display, keeps the connection, and writes messages to it. |
+| `mac/Sources/AgyMeter/` | The app: `UsageStore` (polling, and sending each result to the display), `LoginItem`, `Snapshot`, and `Views/` with one file per view. |
 | `mac/Tests/AgyMeterCoreTests/` | Swift Testing tests, with a recorded `agy usage --json` answer. |
 | `mac/scripts/` | `build-app.sh` and `test.sh`. |
 | `mac/Resources/Info.plist` | The app bundle's Info.plist. |
@@ -187,8 +214,12 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | `firmware/src/display.cpp` | Powers the panel up through the AXP2101 and links it to LVGL. |
 | `firmware/src/ui.cpp` | The meter screen. |
 | `firmware/src/reading.cpp` | Pace, colour and formatting rules, the same as the Mac app's. |
+| `firmware/src/ble.cpp` | The Bluetooth LE service the Mac writes to. |
+| `firmware/src/protocol.cpp` | Parses the Mac's messages. |
+| `firmware/src/main.cpp` | Takes messages, redraws, and keeps the status line current. |
+| `firmware/test/` | Tests for the parser and reading rules, run on this computer. |
 | `firmware/lib/esp_lcd_sh8601/` | Espressif's panel driver (Apache-2.0), copied from Waveshare's examples. |
-| `docs/` | (Coming) the Bluetooth message format the app and the display share. |
+| `docs/protocol.md` | The Bluetooth message format the app and the display share. |
 
 ## Notes for building with only the Command Line Tools
 
@@ -198,13 +229,6 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
   `mac/scripts/test.sh` passes its path to the compiler.
 - A `MenuBarExtra` label must stay a plain `Text` (or `Image`). Anything richer,
   such as a `TimelineView`, leaves no menu bar item at all.
-
-## Roadmap
-
-The Waveshare ESP32-C6-Touch-AMOLED-2.16 desk display, fed over Bluetooth LE
-by a bridge built on `AgyMeterCore`: the message format in `docs/`, the
-Bluetooth side of the Mac app in a new `AgyMeterBLE` target, and the
-receiving side in the firmware.
 
 Inspired by [Clawdmeter](https://github.com/HermannBjorgvin/Clawdmeter); no
 code is shared with it.

@@ -1,0 +1,90 @@
+#include "ble.h"
+
+#include <Arduino.h>
+#include <NimBLEDevice.h>
+#include <string.h>
+
+#include <atomic>
+
+#include "protocol.h"
+
+namespace {
+
+constexpr const char* kDeviceName = "AgyMeter";
+constexpr const char* kServiceUuid = "6a7c0001-5b1e-4d2a-9c3f-a6e1d0b4c701";
+constexpr const char* kReadingUuid = "6a7c0002-5b1e-4d2a-9c3f-a6e1d0b4c701";
+
+std::atomic<bool> connected{false};
+
+// The newest message, handed from the Bluetooth task to loop().
+portMUX_TYPE inboxLock = portMUX_INITIALIZER_UNLOCKED;
+char inbox[agy::kMaxMessageBytes];
+size_t inboxLength = 0;
+bool inboxFull = false;
+
+class ServerCallbacks : public NimBLEServerCallbacks {
+  void onConnect(NimBLEServer*, NimBLEConnInfo& info) override {
+    connected = true;
+    Serial.printf("agymeter: connected to %s\n", info.getAddress().toString().c_str());
+  }
+  void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int reason) override {
+    connected = false;
+    // advertiseOnDisconnect (set in ble_begin) makes NimBLE advertise
+    // again, so the Mac can find the display and reconnect.
+    Serial.printf("agymeter: disconnected (reason %d), advertising again\n", reason);
+  }
+};
+
+class ReadingCallbacks : public NimBLECharacteristicCallbacks {
+  void onWrite(NimBLECharacteristic* characteristic, NimBLEConnInfo&) override {
+    NimBLEAttValue value = characteristic->getValue();
+    if (value.length() == 0 || value.length() > agy::kMaxMessageBytes) {
+      Serial.printf("agymeter: ignored a %u-byte write\n", unsigned(value.length()));
+      return;
+    }
+    portENTER_CRITICAL(&inboxLock);
+    memcpy(inbox, value.data(), value.length());
+    inboxLength = value.length();
+    inboxFull = true;
+    portEXIT_CRITICAL(&inboxLock);
+  }
+};
+
+}  // namespace
+
+void ble_begin() {
+  NimBLEDevice::init(kDeviceName);
+  NimBLEServer* server = NimBLEDevice::createServer();
+  server->setCallbacks(new ServerCallbacks());
+  // Off by default in NimBLE-Arduino 2.x: without it the display stops
+  // advertising after the Mac disconnects, and can't be found until it
+  // restarts.
+  server->advertiseOnDisconnect(true);
+
+  NimBLEService* service = server->createService(kServiceUuid);
+  NimBLECharacteristic* reading = service->createCharacteristic(
+      kReadingUuid, NIMBLE_PROPERTY::WRITE, agy::kMaxMessageBytes);
+  reading->setCallbacks(new ReadingCallbacks());
+
+  NimBLEAdvertising* advertising = NimBLEDevice::getAdvertising();
+  advertising->setName(kDeviceName);
+  advertising->addServiceUUID(kServiceUuid);
+  advertising->enableScanResponse(true);
+  advertising->start();
+  Serial.println("agymeter: advertising");
+}
+
+bool ble_connected() { return connected; }
+
+bool ble_take_message(char* out, size_t size, size_t* length) {
+  bool taken = false;
+  portENTER_CRITICAL(&inboxLock);
+  if (inboxFull && inboxLength <= size) {
+    memcpy(out, inbox, inboxLength);
+    *length = inboxLength;
+    inboxFull = false;
+    taken = true;
+  }
+  portEXIT_CRITICAL(&inboxLock);
+  return taken;
+}

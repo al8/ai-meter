@@ -1,3 +1,4 @@
+import AgyMeterBLE
 import AppKit
 import SwiftUI
 
@@ -7,12 +8,19 @@ struct AgyMeterApp: App {
     // Plain stored properties, not @State: the SwiftUI macros ship only
     // with Xcode, and this builds with the Command Line Tools. The App value
     // is made once, and @Observable drives the updates.
-    private let store = UsageStore()
+    private let display: DisplayLink
+    private let store: UsageStore
     private let loginItem = LoginItem()
+
+    init() {
+        display = DisplayLink()
+        store = UsageStore(display: display)
+        display.start()
+    }
 
     var body: some Scene {
         MenuBarExtra {
-            UsagePanel(store: store, loginItem: loginItem)
+            UsagePanel(store: store, loginItem: loginItem, display: display)
         } label: {
             MenuBarLabel(store: store)
         }

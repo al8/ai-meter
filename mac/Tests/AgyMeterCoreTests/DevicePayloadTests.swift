@@ -1,0 +1,73 @@
+import Foundation
+import Testing
+@testable import AgyMeterCore
+
+@Suite struct DevicePayloadTests {
+    let now = UsageParser.parseDate("2026-12-09T20:00:00Z")!
+
+    private func json(_ data: Data) -> String { String(decoding: data, as: UTF8.self) }
+
+    private func bucket(_ window: QuotaWindow, _ remaining: Double, resetIn minutes: Double?) -> Bucket {
+        Bucket(id: "\(window)", name: "", window: window, remaining: remaining,
+               resetsAt: minutes.map { now.addingTimeInterval($0 * 60) })
+    }
+
+    @Test func encodesTheProtocolExample() {
+        let report = UsageReport(groups: [
+            QuotaGroup(name: "Gemini Models", models: [], buckets: [
+                bucket(.fiveHour, 0.9125, resetIn: 192),
+                bucket(.weekly, 0.951, resetIn: 4800),
+            ]),
+            QuotaGroup(name: "Claude and GPT models", models: [], buckets: [
+                bucket(.fiveHour, 1, resetIn: nil),
+                bucket(.weekly, 1, resetIn: nil),
+            ]),
+        ], fetchedAt: now)
+        #expect(json(DevicePayload.reading(report, at: now)) ==
+            #"{"g":[{"b":[{"r":912,"t":192,"w":300},{"r":951,"t":4800,"w":10080}],"n":"Gemini"},{"b":[{"r":1000,"t":-1,"w":300},{"r":1000,"t":-1,"w":10080}],"n":"Claude/GPT"}],"v":1}"#)
+    }
+
+    @Test func liveFixtureFitsOneWrite() throws {
+        let url = try #require(Bundle.module.url(forResource: "usage-live", withExtension: "json", subdirectory: "Fixtures"))
+        let report = try UsageParser.parse(Data(contentsOf: url))
+        let data = DevicePayload.reading(report, at: now)
+        #expect(data.count <= DevicePayload.maxBytes)
+        #expect(json(data).contains(#""n":"Gemini""#))
+    }
+
+    @Test func minutesRoundUpAndPassedResetsReadFull() {
+        #expect(DevicePayload.wireBucket(bucket(.fiveHour, 0.5, resetIn: 0.5), now: now).t == 1)
+        #expect(DevicePayload.wireBucket(bucket(.fiveHour, 0.5, resetIn: 61.2), now: now).t == 62)
+        // A reset that has passed: full, not started.
+        let passed = bucket(.fiveHour, 0.2, resetIn: -3).current(at: now)
+        #expect(DevicePayload.wireBucket(passed, now: now) == .init(w: 300, r: 1000, t: -1))
+    }
+
+    @Test func remainingRoundsDown() {
+        #expect(DevicePayload.wireBucket(bucket(.weekly, 0.9999, resetIn: 10), now: now).r == 999)
+        #expect(DevicePayload.wireBucket(bucket(.weekly, 0, resetIn: 10), now: now).r == 0)
+    }
+
+    @Test func dropsGroupsToFit() {
+        let longName = String(repeating: "x", count: 40)
+        let groups = (0..<6).map { i in
+            QuotaGroup(name: "\(longName)\(i)", models: [], buckets: [
+                bucket(.fiveHour, 0.5, resetIn: 100), bucket(.weekly, 0.5, resetIn: 9000),
+            ])
+        }
+        let data = DevicePayload.reading(UsageReport(groups: groups, fetchedAt: now), at: now)
+        #expect(data.count <= DevicePayload.maxBytes)
+        #expect(!json(data).contains(longName)) // names cut to 23 bytes
+    }
+
+    @Test func failureMessageIsCut() {
+        let data = DevicePayload.failure(String(repeating: "é", count: 50)) // 2 bytes each
+        #expect(json(data) == #"{"e":""# + String(repeating: "é", count: 30) + #"","v":1}"#)
+    }
+
+    @Test func truncationKeepsCharactersWhole() {
+        #expect(DevicePayload.truncated("ab😀cd", toBytes: 4) == "ab")
+        #expect(DevicePayload.truncated("ab😀cd", toBytes: 6) == "ab😀")
+        #expect(DevicePayload.truncated("short", toBytes: 23) == "short")
+    }
+}

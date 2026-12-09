@@ -1,42 +1,95 @@
 // AgyMeter firmware: shows Antigravity quota on the Waveshare
-// ESP32-C6-Touch-AMOLED-2.16. This first version shows demo data; the Mac
-// app will send real readings over Bluetooth LE.
+// ESP32-C6-Touch-AMOLED-2.16. The Mac app sends readings over Bluetooth LE
+// (docs/protocol.md).
 
 #include <Arduino.h>
 #include <lvgl.h>
+#include <stdio.h>
 #include <string.h>
 
+#include "ble.h"
 #include "display.h"
+#include "protocol.h"
 #include "reading.h"
 #include "ui.h"
 
 namespace {
 
-agy::Reading reading;
+agy::Reading reading;      // the last reading; !ok until one arrives, or after a failure
+char failure[64] = "";     // why the Mac's last refresh failed, or ""
+bool everConnected = false;
+bool everHeard = false;    // a message has arrived since boot
+uint32_t lastMessageMs = 0;
+
 uint32_t lastRedrawMs = 0;
+uint32_t lastStatusMs = 0;
+char status[64] = "";
+
 // Countdowns move by the minute; 30 s keeps them within half a minute.
 constexpr uint32_t kRedrawEveryMs = 30000;
+constexpr uint32_t kStatusEveryMs = 1000;
+// The Mac sends about once a minute; past this the reading is stale.
+constexpr uint32_t kStaleAfterMs = 5 * 60 * 1000;
 
-// Matches a real reading from the Mac app, so the layout can be checked
-// before Bluetooth works.
-agy::Reading demoReading() {
-  agy::Reading r;
-  r.ok = true;
-  r.demo = true;
-  r.groupCount = 2;
+void takeMessages(uint32_t now) {
+  char message[agy::kMaxMessageBytes];
+  size_t length = 0;
+  if (!ble_take_message(message, sizeof message, &length)) return;
 
-  agy::Group& gemini = r.groups[0];
-  strncpy(gemini.name, "Gemini", sizeof gemini.name - 1);
-  gemini.fiveHour = {true, 0.91f, 3 * 60 + 12, 300};
-  gemini.weekly = {true, 0.95f, 3 * 24 * 60 + 8 * 60, 7 * 24 * 60};
+  agy::Reading next;
+  char error[sizeof failure];
+  switch (agy::parseMessage(message, length, next, error, sizeof error)) {
+    case agy::Message::Reading:
+      reading = next;
+      reading.receivedAtMs = now;
+      failure[0] = '\0';
+      Serial.printf("agymeter: reading, %u groups\n", reading.groupCount);
+      break;
+    case agy::Message::Failure:
+      reading.ok = false;
+      strncpy(failure, error, sizeof failure - 1);
+      Serial.printf("agymeter: the Mac's refresh failed: %s\n", failure);
+      break;
+    case agy::Message::Invalid:
+      Serial.printf("agymeter: ignored a message that isn't a v1 reading (%u bytes)\n", unsigned(length));
+      return;
+  }
+  everHeard = true;
+  lastMessageMs = now;
+  ui_show(reading, now);
+  lastRedrawMs = now;
+}
 
-  agy::Group& thirdParty = r.groups[1];
-  strncpy(thirdParty.name, "Claude/GPT", sizeof thirdParty.name - 1);
-  thirdParty.fiveHour = {true, 1.0f, -1, 300};
-  thirdParty.weekly = {true, 1.0f, -1, 7 * 24 * 60};
+void minutesText(uint32_t ms, const char* prefix, const char* suffix, char* out, size_t n) {
+  char d[16];
+  agy::formatDuration(ms / 60000, d, sizeof d);
+  snprintf(out, n, "%s%s%s", prefix, d, suffix);
+}
 
-  r.receivedAtMs = millis();
-  return r;
+// The bottom line: the state of the link to the Mac (docs/protocol.md).
+void updateStatus(uint32_t now) {
+  char next[sizeof status];
+  bool connected = ble_connected();
+  everConnected |= connected;
+
+  if (!connected) {
+    snprintf(next, sizeof next, everConnected ? "Mac disconnected" : "Waiting for the Mac");
+  } else if (!everHeard) {
+    snprintf(next, sizeof next, "Connected  ·  waiting for a reading");
+  } else if (now - lastMessageMs > kStaleAfterMs) {
+    minutesText(now - lastMessageMs, "No reading for ", "", next, sizeof next);
+  } else if (failure[0]) {
+    snprintf(next, sizeof next, "%s", failure);
+  } else {
+    uint32_t age = now - reading.receivedAtMs;
+    if (age < 60000) snprintf(next, sizeof next, "Updated just now");
+    else minutesText(age, "Updated ", " ago", next, sizeof next);
+  }
+
+  if (strcmp(next, status) != 0) {
+    strcpy(status, next);
+    ui_set_status(status);
+  }
 }
 
 }  // namespace
@@ -55,18 +108,23 @@ void setup() {
                 ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 
   ui_begin();
-  reading = demoReading();
   ui_show(reading, millis());
-  ui_set_status("Demo data  ·  waiting for the Mac");
-  lastRedrawMs = millis();
-  Serial.println("agymeter: showing demo reading");
+  updateStatus(millis());
+
+  ble_begin();
+  Serial.printf("agymeter: free heap after Bluetooth %u\n", ESP.getFreeHeap());
 }
 
 void loop() {
   uint32_t now = millis();
+  takeMessages(now);
   if (now - lastRedrawMs >= kRedrawEveryMs) {
     ui_show(reading, now);
     lastRedrawMs = now;
+  }
+  if (now - lastStatusMs >= kStatusEveryMs) {
+    updateStatus(now);
+    lastStatusMs = now;
   }
   lv_timer_handler();
   delay(5);

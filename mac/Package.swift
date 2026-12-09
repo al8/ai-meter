@@ -9,10 +9,13 @@ let package = Package(
         .library(name: "AgyMeterCore", targets: ["AgyMeterCore"]),
     ],
     targets: [
-        // Reads Antigravity quota through `agy usage --json`. No UI, so a
-        // future BLE bridge to the ESP32 display can reuse it as is.
+        // Reads Antigravity quota through `agy usage --json` and builds the
+        // messages for the display. No UI and no Bluetooth.
         .target(name: "AgyMeterCore"),
-        .executableTarget(name: "AgyMeter", dependencies: ["AgyMeterCore"]),
+        // The Bluetooth LE link to the display (docs/protocol.md). Sends
+        // bytes; AgyMeterCore's DevicePayload makes them.
+        .target(name: "AgyMeterBLE"),
+        .executableTarget(name: "AgyMeter", dependencies: ["AgyMeterCore", "AgyMeterBLE"]),
         .testTarget(
             name: "AgyMeterCoreTests",
             dependencies: ["AgyMeterCore"],

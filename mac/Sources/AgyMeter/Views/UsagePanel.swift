@@ -1,15 +1,19 @@
+import AgyMeterBLE
 import AgyMeterCore
 import SwiftUI
 
 struct UsagePanel: View {
     let store: UsageStore
     let loginItem: LoginItem
+    /// Nil in the snapshot, which doesn't touch Bluetooth.
+    var display: DisplayLink? = nil
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             VStack(alignment: .leading, spacing: 12) {
                 header
                 content(now: context.date)
+                if let display { DisplayStatus(link: display) }
                 Divider()
                 FooterView(store: store, loginItem: loginItem)
             }
