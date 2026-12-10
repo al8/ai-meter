@@ -1,0 +1,81 @@
+# AiMeter
+
+A macOS menu bar app that shows AI usage limits (Antigravity's Gemini
+limits, and your Claude Code plan's), and firmware for a Waveshare
+ESP32-C6-Touch-AMOLED-2.16 desk display that shows them, fed over Bluetooth
+LE. Renamed from AgyMeter on 2026-12-10.
+
+The README is the full description: what it shows, where the numbers come
+from, the file table, and how to add a source. `docs/protocol.md` is the
+Bluetooth message format. Read the part you're changing before changing it.
+
+## Layout
+
+- `mac/`: SwiftPM package. `AiMeterCore` (model, pace math, providers,
+  `DevicePayload`; no UI), `AiMeterBLE` (`DisplayLink`), `AiMeter` (the app).
+- `firmware/`: PlatformIO, Arduino on ESP-IDF, LVGL 8.4, NimBLE-Arduino.
+- `docs/protocol.md`; one `README.md` at the root for everything. Don't add
+  per-folder READMEs.
+
+## Commands
+
+Mac (run from `mac/`):
+
+```sh
+./scripts/test.sh                      # Swift Testing; plain `swift test` can't find it
+./scripts/build-app.sh --install       # builds, signs ad hoc, installs to ~/Applications, relaunches
+build/AiMeter.app/Contents/MacOS/AiMeter --snapshot out.png   # renders the panel with live data
+```
+
+Firmware (run from `firmware/`; `pio` isn't on PATH):
+
+```sh
+~/.platformio/penv/bin/pio test -e native                       # pure-logic tests on this Mac
+~/.platformio/penv/bin/pio run -e waveshare-c6-amoled-216       # always pass -e
+~/.platformio/penv/bin/esptool --port /dev/cu.usbmodem20301 flash-id   # before every flash
+~/.platformio/penv/bin/pio run -e waveshare-c6-amoled-216 -t upload --upload-port /dev/cu.usbmodem20301
+```
+
+## Rules
+
+- Commit and push only when the user asks, and each request covers only
+  that change. Work on `main` (that's how this repo has gone so far).
+- Before flashing, run `esptool flash-id` and check it says ESP32-C6. An
+  ESP32-S3 board shows up under the same USB name.
+- Clawdmeter (github.com/HermannBjorgvin/Clawdmeter) inspired this but has no
+  licence. Use facts from it, never its code.
+- Claude Code's OAuth token: read only, through `/usr/bin/security`. Never
+  refresh, store or log it; send it only to api.anthropic.com. Don't print
+  it into the conversation either.
+- Record anything learned about the board in
+  `~/Repos/waveshare-memory/ESP32-C6-Touch-AMOLED-2.16.md`, marked verified
+  or from docs, with the source.
+- Keep the Mac and the display in step:
+  - The pace, tint and formatting rules exist twice: `AiMeterCore`
+    (`Usage.swift`, `Format.swift`) and `firmware/src/reading.cpp`.
+  - The protocol example is tested on both sides; the Mac's
+    `DevicePayloadTests` and the firmware's `test_main.cpp` must agree.
+  - A protocol change also goes in `docs/protocol.md`.
+- When behaviour changes, update the README (and `docs/protocol.md`) in
+  the same change.
+- `AgyCLI`, `AgyError` and `AGY_PATH` keep their names: they're about
+  Antigravity's `agy` command, not the project.
+
+## Gotchas
+
+- Command Line Tools only, no Xcode, so no SwiftUI macros (`@State`,
+  `#Preview`). State lives in `@Observable` classes held as plain `let`s.
+- The native firmware tests build only the files listed in `platformio.ini`'s
+  `build_src_filter`. A new pure-logic file needs adding there. Keep LVGL,
+  Arduino and NimBLE out of those files.
+- Opening the board's serial port may miss the boot log. To see it, reset
+  with `esptool ... chip-id`, then read straight away, using
+  `~/.platformio/penv/bin/python` (it has pyserial; the system one doesn't).
+  Log lines start with `aimeter:`.
+- The IDE's clang errors on firmware files (unknown `-march`, unknown flags)
+  are noise. The PlatformIO build is what counts.
+- A changed bundle ID or signature makes macOS ask for Bluetooth permission
+  again. If the app won't connect after a reinstall, check System Settings ›
+  Privacy & Security › Bluetooth before debugging.
+- NimBLE-Arduino 2.x doesn't advertise again after a disconnect unless told
+  to; `ble.cpp` turns that on. Keep it.
