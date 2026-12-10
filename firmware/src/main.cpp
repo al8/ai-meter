@@ -1,6 +1,7 @@
 // AgyMeter firmware: shows AI usage limits on the Waveshare
 // ESP32-C6-Touch-AMOLED-2.16, a screen per source (sources.h). The Mac app
-// sends readings over Bluetooth LE (docs/protocol.md).
+// sends readings over Bluetooth LE (docs/protocol.md). A summary screen of
+// the 5-hour limits comes first (ui.h).
 
 #include <Arduino.h>
 #include <Preferences.h>
@@ -28,12 +29,14 @@ struct SourceState {
   bool everHeard = false;  // a message has arrived since boot
   uint32_t lastMessageMs = 0;
   char status[64] = "";  // the status line last drawn
+  bool problem = false;  // whether that line is a problem
 };
 
 constexpr int kMaxSources = 8;
 SourceState sources[kMaxSources];
 int sourceCount = 0;
-int shownScreen = 0;
+int shownScreen = kSummaryScreen;  // as ui_show_screen numbers them
+char summaryStatus[80] = "";
 
 bool everConnected = false;
 agy::Clock clock;  // the time of day, as the Mac last sent it
@@ -50,16 +53,21 @@ constexpr uint32_t kStatusEveryMs = 1000;
 // How often to read the accelerometer for the display's orientation.
 constexpr uint32_t kTiltCheckEveryMs = 100;
 
-// The screen shown, kept on the board like the brightness.
+// The screen shown, kept on the board like the brightness. ("screen" was
+// the key before the summary came first and moved every number on by one.)
 constexpr const char* kPrefsNamespace = "agymeter";
-constexpr const char* kScreenKey = "screen";
+constexpr const char* kScreenKey = "view";
 
 int savedScreen() {
   Preferences prefs;
   prefs.begin(kPrefsNamespace, /*readOnly=*/false);
-  int screen = prefs.getInt(kScreenKey, 0);
+  int screen = prefs.getInt(kScreenKey, kSummaryScreen);
   prefs.end();
-  return (screen >= 0 && screen < sourceCount) ? screen : 0;
+  return (screen >= 0 && screen < ui_screen_count()) ? screen : kSummaryScreen;
+}
+
+const char* screenName(int screen) {
+  return screen == kSummaryScreen ? "Summary" : kSources[screen - 1]->name;
 }
 
 void saveScreen(int screen) {
@@ -98,15 +106,47 @@ void updateStatus(int i, uint32_t now) {
     else minutesText(age, "Updated ", " ago", next, sizeof next);
   }
 
-  if (strcmp(next, s.status) != 0) {
+  if (strcmp(next, s.status) != 0 || problem != s.problem) {
     strcpy(s.status, next);
+    s.problem = problem;
     ui_set_status(i, s.status, problem);
+  }
+}
+
+// The summary's status line, for the sources it shows: the link's state
+// if that's down; else the first problem, with its source's name; else the
+// older reading's "Updated ..." line.
+void updateSummaryStatus() {
+  char next[sizeof summaryStatus] = "";
+  bool problem = false;
+  int count = sourceCount < 2 ? sourceCount : 2;  // the summary's cards
+
+  if (!ble_connected() && count > 0) {
+    snprintf(next, sizeof next, "%s", sources[0].status);
+    problem = true;
+  } else {
+    int oldest = -1;
+    for (int i = 0; i < count; i++) {
+      if (sources[i].problem) {
+        snprintf(next, sizeof next, "%s  ·  %s", kSources[i]->name, sources[i].status);
+        problem = true;
+        break;
+      }
+      if (oldest < 0 || int32_t(sources[i].lastMessageMs - sources[oldest].lastMessageMs) < 0) oldest = i;
+    }
+    if (!problem && oldest >= 0) snprintf(next, sizeof next, "%s", sources[oldest].status);
+  }
+
+  if (strcmp(next, summaryStatus) != 0) {
+    strcpy(summaryStatus, next);
+    ui_set_summary_status(summaryStatus, problem);
   }
 }
 
 void updateStatuses(uint32_t now) {
   everConnected |= ble_connected();
   for (int i = 0; i < sourceCount; i++) updateStatus(i, now);
+  updateSummaryStatus();
 }
 
 void takeMessages(uint32_t now) {
@@ -148,6 +188,7 @@ void takeMessages(uint32_t now) {
     s.lastMessageMs = now;
     ui_show(i, s.reading, now);
     updateStatus(i, now);
+    updateSummaryStatus();
   }
 }
 
@@ -163,10 +204,10 @@ void updateClock(uint32_t now) {
 }
 
 void stepScreen(int delta) {
-  shownScreen = agy::stepScreen(shownScreen, delta, sourceCount);
+  shownScreen = agy::stepScreen(shownScreen, delta, ui_screen_count());
   ui_show_screen(shownScreen, delta);
   saveScreen(shownScreen);
-  Serial.printf("agymeter: showing %s\n", kSources[shownScreen]->name);
+  Serial.printf("agymeter: showing %s\n", screenName(shownScreen));
 }
 
 }  // namespace
@@ -193,8 +234,8 @@ void setup() {
   updateStatuses(now);
   shownScreen = savedScreen();
   ui_show_screen(shownScreen, 0);
-  Serial.printf("agymeter: %d screens, showing %s, free heap %u\n", sourceCount,
-                kSources[shownScreen]->name, ESP.getFreeHeap());
+  Serial.printf("agymeter: %d screens, showing %s, free heap %u\n", ui_screen_count(),
+                screenName(shownScreen), ESP.getFreeHeap());
 
   ble_begin();
   Serial.printf("agymeter: free heap after Bluetooth %u\n", ESP.getFreeHeap());

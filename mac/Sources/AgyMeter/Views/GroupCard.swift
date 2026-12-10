@@ -65,10 +65,12 @@ struct BucketRow: View {
         }
     }
 
+    /// The same colours and rules as the desk display (firmware/src/ui.cpp):
+    /// 5-hour blue and Weekly green while all is well, then amber, then red.
     private var tint: Color {
         if pace == .exhausted || bucket.remaining < 0.2 { return .red }
         if pace == .ahead || bucket.remaining < 0.5 { return .orange }
-        return .green
+        return bucket.window == .fiveHour ? .blue : .green
     }
 
     /// The bar's tooltip: what's left, where the pace line is, and what

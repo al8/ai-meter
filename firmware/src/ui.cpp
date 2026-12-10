@@ -45,10 +45,22 @@ struct Screen {
   lv_obj_t* status;
 };
 
+// The summary: the first sources' 5-hour limits, a card each, with the
+// source's logo where a detail screen's card has its window's name.
+constexpr int kSummaryCards = 2;
+struct Summary {
+  lv_obj_t* root;
+  lv_obj_t* clock;
+  Card cards[kSummaryCards];
+  int cardCount;
+  lv_obj_t* status;
+};
+
 constexpr int kMaxScreens = 8;
 Screen screens[kMaxScreens];
-int screenCount = 0;
-int shown = -1;
+int screenCount = 0;  // source screens; the summary comes before them
+Summary summary;
+int shown = -1;  // as ui_show_screen numbers them
 
 // How long a screen takes to slide in when - or + is pressed.
 constexpr uint32_t kSlideMs = 220;
@@ -80,7 +92,21 @@ lv_obj_t* makeRow(lv_obj_t* parent, int gap) {
   return row;
 }
 
-Card makeCard(lv_obj_t* screen, int y, const char* label, lv_color_t color) {
+// A label in a rounded grey pill.
+lv_obj_t* makePill(lv_obj_t* parent, const char* text) {
+  lv_obj_t* pill = makeBox(parent);
+  lv_obj_set_size(pill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+  lv_obj_set_style_bg_color(pill, kPill, 0);
+  lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_pad_hor(pill, 16, 0);
+  lv_obj_set_style_pad_ver(pill, 6, 0);
+  lv_label_set_text(makeLabel(pill, &lv_font_montserrat_20, kText), text);
+  return pill;
+}
+
+// A card, named top right by `label` in a pill, or else by `logo`.
+Card makeCard(lv_obj_t* screen, int y, const char* label, const lv_img_dsc_t* logo, lv_color_t color) {
   Card c;
   c.color = color;
   c.box = makeBox(screen);
@@ -93,16 +119,13 @@ Card makeCard(lv_obj_t* screen, int y, const char* label, lv_color_t color) {
   c.percent = makeLabel(c.box, &lv_font_montserrat_48, kText);
   lv_obj_set_pos(c.percent, kCardPad, 14);
 
-  // The window's name in a pill, top right.
-  lv_obj_t* pill = makeBox(c.box);
-  lv_obj_set_size(pill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-  lv_obj_set_style_bg_color(pill, kPill, 0);
-  lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
-  lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_pad_hor(pill, 16, 0);
-  lv_obj_set_style_pad_ver(pill, 6, 0);
-  lv_obj_align(pill, LV_ALIGN_TOP_RIGHT, -20, 22);
-  lv_label_set_text(makeLabel(pill, &lv_font_montserrat_20, kText), label);
+  if (label) {
+    lv_obj_align(makePill(c.box, label), LV_ALIGN_TOP_RIGHT, -20, 22);
+  } else {
+    lv_obj_t* img = lv_img_create(c.box);
+    lv_img_set_src(img, logo);
+    lv_obj_align(img, LV_ALIGN_TOP_RIGHT, -kCardPad, 18);
+  }
 
   c.bar = lv_bar_create(c.box);
   lv_obj_set_size(c.bar, kBarWidth, kBarHeight);
@@ -190,41 +213,85 @@ void showCard(Card& c, const agy::Bucket* b) {
   lv_label_set_text(c.resets, text);
 }
 
+constexpr int kFirstCardY = 96;
+constexpr int kSecondCardY = kFirstCardY + kCardHeight + 14;
+
+lv_obj_t* makeRoot() {
+  lv_obj_t* root = lv_obj_create(nullptr);
+  lv_obj_set_style_bg_color(root, kBackground, 0);
+  lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
+  lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
+  return root;
+}
+
+// The status line at the bottom, cut short with "..." if it's too long.
+lv_obj_t* makeStatus(lv_obj_t* root) {
+  lv_obj_t* l = makeLabel(root, &lv_font_montserrat_20, kSecondary);
+  lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+  lv_obj_set_width(l, kCardWidth);
+  lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -24);
+  return l;
+}
+
 Screen makeScreen(const SourceInfo& source) {
   Screen s;
-  s.root = lv_obj_create(nullptr);
-  lv_obj_set_style_bg_color(s.root, kBackground, 0);
-  lv_obj_set_style_bg_opa(s.root, LV_OPA_COVER, 0);
-  lv_obj_clear_flag(s.root, LV_OBJ_FLAG_SCROLLABLE);
+  s.root = makeRoot();
 
   lv_obj_t* header = makeRow(s.root, 18);
   lv_obj_align(header, LV_ALIGN_TOP_MID, 0, 22);
   lv_img_set_src(lv_img_create(header), source.logo);
   s.clock = makeLabel(header, &lv_font_montserrat_48, kText);
 
-  s.fiveHour = makeCard(s.root, 96, "5-hour", kBlue);
-  s.weekly = makeCard(s.root, 96 + kCardHeight + 14, "Weekly", kGreen);
+  s.fiveHour = makeCard(s.root, kFirstCardY, "5-hour", nullptr, kBlue);
+  s.weekly = makeCard(s.root, kSecondCardY, "Weekly", nullptr, kGreen);
 
-  s.status = makeLabel(s.root, &lv_font_montserrat_20, kSecondary);
-  lv_obj_align(s.status, LV_ALIGN_BOTTOM_MID, 0, -24);
+  s.status = makeStatus(s.root);
   return s;
 }
 
-bool valid(int screen) { return screen >= 0 && screen < screenCount; }
+void makeSummary() {
+  summary.root = makeRoot();
+
+  // "5-hour" in a pill where a source screen has its logo.
+  lv_obj_t* header = makeRow(summary.root, 18);
+  lv_obj_align(header, LV_ALIGN_TOP_MID, 0, 22);
+  makePill(header, "5-hour");
+  summary.clock = makeLabel(header, &lv_font_montserrat_48, kText);
+
+  summary.cardCount = screenCount < kSummaryCards ? screenCount : kSummaryCards;
+  const int ys[kSummaryCards] = {kFirstCardY, kSecondCardY};
+  for (int i = 0; i < summary.cardCount; i++) {
+    summary.cards[i] = makeCard(summary.root, ys[i], nullptr, kSources[i]->logo, kBlue);
+  }
+
+  summary.status = makeStatus(summary.root);
+}
+
+bool validSource(int source) { return source >= 0 && source < screenCount; }
+
+lv_obj_t* rootOf(int screen) {
+  return screen == kSummaryScreen ? summary.root : screens[screen - 1].root;
+}
 
 }  // namespace
 
 void ui_begin() {
   screenCount = kSourceCount < kMaxScreens ? kSourceCount : kMaxScreens;
   for (int i = 0; i < screenCount; i++) screens[i] = makeScreen(*kSources[i]);
+  makeSummary();
 }
 
-void ui_show(int screen, const agy::Reading& reading, uint32_t nowMs) {
-  if (!valid(screen)) return;
-  Screen& s = screens[screen];
+int ui_screen_count() { return screenCount + 1; }
+
+void ui_show(int source, const agy::Reading& reading, uint32_t nowMs) {
+  if (!validSource(source)) return;
+  Screen& s = screens[source];
+  Card* onSummary = source < summary.cardCount ? &summary.cards[source] : nullptr;
   if (!reading.ok || reading.groupCount == 0) {
     showCard(s.fiveHour, nullptr);
     showCard(s.weekly, nullptr);
+    if (onSummary) showCard(*onSummary, nullptr);
     return;
   }
   // Only the first group: the Mac puts the menu bar's group (Gemini) there.
@@ -233,31 +300,41 @@ void ui_show(int screen, const agy::Reading& reading, uint32_t nowMs) {
   agy::Bucket weekly = agy::current(reading.groups[0].weekly, elapsed);
   showCard(s.fiveHour, &fiveHour);
   showCard(s.weekly, &weekly);
+  if (onSummary) showCard(*onSummary, &fiveHour);
 }
 
 void ui_set_clock(const char* text) {
   for (int i = 0; i < screenCount; i++) lv_label_set_text(screens[i].clock, text);
+  lv_label_set_text(summary.clock, text);
 }
 
-void ui_set_status(int screen, const char* text, bool problem) {
-  if (!valid(screen)) return;
-  lv_label_set_text(screens[screen].status, text ? text : "");
-  lv_obj_set_style_text_color(screens[screen].status, problem ? kAmber : kSecondary, 0);
+namespace {
+void setStatus(lv_obj_t* label, const char* text, bool problem) {
+  lv_label_set_text(label, text ? text : "");
+  lv_obj_set_style_text_color(label, problem ? kAmber : kSecondary, 0);
 }
+}  // namespace
+
+void ui_set_status(int source, const char* text, bool problem) {
+  if (validSource(source)) setStatus(screens[source].status, text, problem);
+}
+
+void ui_set_summary_status(const char* text, bool problem) { setStatus(summary.status, text, problem); }
 
 void ui_show_screen(int screen, int direction) {
-  if (!valid(screen) || screen == shown) return;
+  if (screen < 0 || screen >= ui_screen_count() || screen == shown) return;
+  lv_obj_t* root = rootOf(screen);
   if (shown < 0) {
     // The first time: replace LVGL's empty default screen, and free it.
     lv_obj_t* blank = lv_scr_act();
-    lv_scr_load(screens[screen].root);
+    lv_scr_load(root);
     if (blank) lv_obj_del(blank);
   } else if (direction == 0) {
-    lv_scr_load(screens[screen].root);
+    lv_scr_load(root);
   } else {
     // + brings the next screen in from the right, - the previous from the left.
-    lv_scr_load_anim(screens[screen].root, direction > 0 ? LV_SCR_LOAD_ANIM_MOVE_LEFT : LV_SCR_LOAD_ANIM_MOVE_RIGHT,
-                     kSlideMs, 0, false);
+    lv_scr_load_anim(root, direction > 0 ? LV_SCR_LOAD_ANIM_MOVE_LEFT : LV_SCR_LOAD_ANIM_MOVE_RIGHT, kSlideMs, 0,
+                     false);
   }
   shown = screen;
 }

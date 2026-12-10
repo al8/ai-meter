@@ -1,28 +1,40 @@
-// The meter screens, one per source (sources.h), each for the first group
-// the Mac sends for that source: a header with its logo and the time, a
-// card each for the 5-hour and weekly limits, and a status line about the
-// link to the Mac.
+// The meter's screens. First a summary: the 5-hour limit of the first two
+// sources, a card each with the source's logo. Then a screen per source
+// (sources.h), each for the first group the Mac sends for that source: a
+// header with its logo and the time, a card each for the 5-hour and weekly
+// limits, and a status line about the link to the Mac.
 #pragma once
 
 #include <stdint.h>
 
 #include "reading.h"
 
-// Builds a screen for each source; none is shown until ui_show_screen.
+// ui_show_screen's number for the summary; source i's screen is i + 1.
+constexpr int kSummaryScreen = 0;
+
+// Builds every screen; none is shown until ui_show_screen.
 void ui_begin();
 
-// Redraws screen `screen`'s cards from `reading` as it stands at `nowMs`
-// (millis()): countdowns run on from when it arrived.
-void ui_show(int screen, const agy::Reading& reading, uint32_t nowMs);
+// How many screens there are: the summary and one per source.
+int ui_screen_count();
+
+// Redraws source `source`'s cards, on its screen and the summary, from
+// `reading` as it stands at `nowMs` (millis()): countdowns run on from when
+// it arrived.
+void ui_show(int source, const agy::Reading& reading, uint32_t nowMs);
 
 // The header's time on every screen, e.g. "3:00 PM"; "" until the Mac has
 // sent the time.
 void ui_set_clock(const char* text);
 
-// A screen's status line, e.g. "Updated 3m ago" or "Mac disconnected"; a
-// problem is drawn in amber.
-void ui_set_status(int screen, const char* text, bool problem);
+// A source screen's status line, e.g. "Updated 3m ago" or "Mac
+// disconnected"; a problem is drawn in amber.
+void ui_set_status(int source, const char* text, bool problem);
 
-// Shows screen `screen`: at once when `direction` is 0, else sliding in from
-// the right (+1, the next screen) or the left (-1, the previous one).
+// The summary's status line, the same way.
+void ui_set_summary_status(const char* text, bool problem);
+
+// Shows screen `screen` (kSummaryScreen, or a source's index + 1): at once
+// when `direction` is 0, else sliding in from the right (+1, the next
+// screen) or the left (-1, the previous one).
 void ui_show_screen(int screen, int direction);

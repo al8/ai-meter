@@ -94,7 +94,9 @@ display with older firmware ignores `c` and `h`.
 
 Each screen's status line is at the bottom: grey when all is well, amber
 when something's wrong. The link is shared; a failed refresh or a missing
-reading is that source's own.
+reading is that source's own. The summary screen shows the link's state, or
+else the first problem among its sources with the source's name before it,
+or else the older reading's "Updated" line.
 
 | State | Status line |
 | --- | --- |
