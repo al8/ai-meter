@@ -105,3 +105,7 @@ or else the older reading's "Updated" line.
 | Connected, last refresh failed | the `e` message |
 | Connection lost | `Mac disconnected` (the last reading stays, its countdowns running) |
 | No reading for over 5 minutes (Antigravity) or 10 minutes (Claude Code) while connected | `No reading for 6m` |
+
+With no Mac connected for 2 minutes, after a disconnect or since start-up,
+the panel turns off until the Mac connects; a button lights it for 30
+seconds.

@@ -217,6 +217,14 @@ and what the display shows about the link, are in
   the panel's maximum and then back to the dimmest. It starts on the third,
   and remembers the level you choose. Holding PWR for several seconds powers
   the board off. - and + switch screens.
+- The panel turns off 2 minutes after the Mac disconnects (the Mac asleep,
+  shut down, out of range, or the app quit), or 2 minutes after start-up if
+  the Mac never connects. It comes back on as soon as the Mac connects. While
+  it's off, any button lights it for 30 seconds, showing why ("Mac
+  disconnected"); that press does nothing else. Meanwhile the board keeps
+  advertising and taking readings, so it's up to date when it lights. While
+  the Mac is connected it stays on, even when a refresh fails, so the problem
+  shows.
 - The picture turns to match how the display is held: upright, upside down
   or on either side. The motion sensor is read ten times a second, and the
   display turns once a clear tilt has held for 300 ms; lying flat, it keeps
@@ -319,6 +327,7 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | `firmware/src/buttons.cpp` | The three side buttons (GPIO 9, 18 and 10), debounced. |
 | `firmware/src/imu.cpp` | The QMI8658 motion sensor's accelerometer. |
 | `firmware/src/orientation.cpp` | Which way up the display is, from the accelerometer. |
+| `firmware/src/idle.cpp` | When the panel turns off and wakes. |
 | `firmware/src/brightness.cpp` | The four brightness levels, saved on the board. |
 | `firmware/src/ui.cpp` | The meter screens: the summary, then one per source. |
 | `firmware/src/sources.cpp` | The sources the display has a screen for, in order. |
@@ -327,7 +336,7 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | `firmware/src/ble.cpp` | The Bluetooth LE service the Mac writes to. |
 | `firmware/src/protocol.cpp` | Parses the Mac's messages. |
 | `firmware/src/main.cpp` | Takes messages, redraws, switches screens, and keeps the clock and the status lines current. |
-| `firmware/test/` | Tests for the parser, reading rules, brightness, orientation and screen switching, run on this computer. |
+| `firmware/test/` | Tests for the parser, reading rules, brightness, orientation, screen switching and the panel's idle rule, run on this computer. |
 | `firmware/lib/esp_lcd_sh8601/` | Espressif's panel driver (Apache-2.0), copied from Waveshare's examples. |
 | `docs/protocol.md` | The Bluetooth message format the app and the display share. |
 

@@ -75,6 +75,8 @@ uint8_t memoryAccessFor(agy::Orientation o) {
 
 // The brightness last set, to restore after a rotation.
 uint8_t brightness = 0;
+// False while display_set_on has the panel off.
+bool panelOn = true;
 
 // The panel takes windows that start on an even pixel and end on an odd
 // one, so widen every area LVGL redraws to match.
@@ -174,6 +176,13 @@ bool display_begin() {
 
 void display_set_brightness(uint8_t level) {
   brightness = level;
+  if (panelOn) esp_lcd_panel_io_tx_param(panelIo, qspiCommand(0x51), &level, 1);
+}
+
+void display_set_on(bool on) {
+  if (on == panelOn) return;
+  panelOn = on;
+  uint8_t level = on ? brightness : 0;
   esp_lcd_panel_io_tx_param(panelIo, qspiCommand(0x51), &level, 1);
 }
 
@@ -186,5 +195,5 @@ void display_set_orientation(agy::Orientation orientation) {
   esp_lcd_panel_io_tx_param(panelIo, qspiCommand(0x36), &madctl, 1);
   lv_obj_invalidate(lv_scr_act());
   lv_refr_now(nullptr);
-  esp_lcd_panel_io_tx_param(panelIo, qspiCommand(0x51), &brightness, 1);
+  if (panelOn) esp_lcd_panel_io_tx_param(panelIo, qspiCommand(0x51), &brightness, 1);
 }

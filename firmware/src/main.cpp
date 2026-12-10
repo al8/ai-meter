@@ -13,6 +13,7 @@
 #include "brightness.h"
 #include "buttons.h"
 #include "display.h"
+#include "idle.h"
 #include "imu.h"
 #include "orientation.h"
 #include "protocol.h"
@@ -45,6 +46,7 @@ char clockText[16] = "";
 uint32_t lastRedrawMs = 0;
 uint32_t lastTiltCheckMs = 0;
 agy::OrientationTracker orientation;
+agy::IdleTracker idle(0);  // the panel off a while after the Mac goes away
 uint32_t lastStatusMs = 0;
 
 // Countdowns move by the minute; 30 s keeps them within half a minute.
@@ -237,15 +239,30 @@ void setup() {
   Serial.printf("agymeter: %d screens, showing %s, free heap %u\n", ui_screen_count(),
                 screenName(shownScreen), ESP.getFreeHeap());
 
+  idle = agy::IdleTracker(millis());
   ble_begin();
   Serial.printf("agymeter: free heap after Bluetooth %u\n", ESP.getFreeHeap());
+}
+
+// Turns the panel off or on as the idle rule says.
+void applyIdle(bool on) {
+  static bool wasOn = true;
+  if (on == wasOn) return;
+  wasOn = on;
+  display_set_on(on);
+  Serial.printf("agymeter: panel %s\n", on ? "on" : "off");
 }
 
 void loop() {
   uint32_t now = millis();
   takeMessages(now);
 
-  switch (Button pressed = buttons_poll(now)) {
+  Button pressed = buttons_poll(now);
+  // A press while the panel is off only wakes it.
+  if (pressed != Button::None && idle.press(now)) pressed = Button::None;
+  applyIdle(idle.update(ble_connected(), now));
+
+  switch (pressed) {
     case Button::Power: {
       int level = brightness_step();
       Serial.printf("agymeter: brightness level %d of %d\n", level + 1, agy::kBrightnessLevels);

@@ -5,6 +5,7 @@
 #include <string>
 
 #include "brightness.h"
+#include "idle.h"
 #include "orientation.h"
 #include "protocol.h"
 #include "reading.h"
@@ -234,6 +235,44 @@ void test_screens_step_and_wrap() {
   TEST_ASSERT_EQUAL(0, stepScreen(0, +1, 1));
 }
 
+void test_panel_turns_off_after_the_mac_goes_away() {
+  // Never connected: on for two minutes after start-up, then off.
+  IdleTracker idle(1000);
+  TEST_ASSERT_TRUE(idle.update(false, 1000 + kOffAfterDisconnectMs - 1));
+  TEST_ASSERT_FALSE(idle.update(false, 1000 + kOffAfterDisconnectMs));
+
+  // Connecting turns it on; it stays on while connected.
+  uint32_t t = 500000;
+  TEST_ASSERT_TRUE(idle.update(true, t));
+  TEST_ASSERT_TRUE(idle.update(true, t + 10 * kOffAfterDisconnectMs));
+
+  // Two minutes from the last moment it was connected.
+  t += 10 * kOffAfterDisconnectMs;
+  TEST_ASSERT_TRUE(idle.update(false, t + kOffAfterDisconnectMs - 1));
+  TEST_ASSERT_FALSE(idle.update(false, t + kOffAfterDisconnectMs));
+}
+
+void test_a_press_wakes_the_panel_for_a_while() {
+  IdleTracker idle(0);
+  uint32_t t = kOffAfterDisconnectMs + 5000;
+  TEST_ASSERT_FALSE(idle.update(false, t));
+
+  // The waking press does nothing else; a press while on acts as usual.
+  TEST_ASSERT_TRUE(idle.press(t));
+  TEST_ASSERT_TRUE(idle.on());
+  TEST_ASSERT_TRUE(idle.update(false, t + kWakeForMs - 1));
+  TEST_ASSERT_FALSE(idle.press(t + 10000));  // and keeps it on 30 s from then
+  TEST_ASSERT_TRUE(idle.update(false, t + 10000 + kWakeForMs - 1));
+  TEST_ASSERT_FALSE(idle.update(false, t + 10000 + kWakeForMs));
+
+  // Across millis() wrapping.
+  IdleTracker wrap(0xFFFFFFFFu - 1000);
+  TEST_ASSERT_TRUE(wrap.update(false, 1000));
+  TEST_ASSERT_FALSE(wrap.update(false, kOffAfterDisconnectMs));
+  TEST_ASSERT_TRUE(wrap.press(0xFFFFFFFFu - 10));
+  TEST_ASSERT_TRUE(wrap.update(false, 100));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parses_the_protocol_example);
@@ -251,5 +290,7 @@ int main() {
   RUN_TEST(test_clock_counts_on_and_formats);
   RUN_TEST(test_source_key);
   RUN_TEST(test_screens_step_and_wrap);
+  RUN_TEST(test_panel_turns_off_after_the_mac_goes_away);
+  RUN_TEST(test_a_press_wakes_the_panel_for_a_while);
   return UNITY_END();
 }
