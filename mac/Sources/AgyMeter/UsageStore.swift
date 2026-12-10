@@ -102,18 +102,19 @@ final class UsageStore {
             now = Date()
         }
         let deviceSource = source.provider.deviceSource
+        let slot = "source:" + (deviceSource ?? "")
         do {
             let fresh = try await source.provider.fetchUsage()
             source.report = fresh
             source.error = nil
             source.notBefore = nil
             display?.send(DevicePayload.reading(Self.mainGroupFirst(fresh), at: Date(), clock: .at(Date()),
-                                                source: deviceSource), source: deviceSource)
+                                                source: deviceSource), slot: slot)
         } catch {
             source.error = error
             source.notBefore = error.retryAfter.map { Date().addingTimeInterval($0) }
             display?.send(DevicePayload.failure(error.summary, clock: .at(Date()), source: deviceSource),
-                          source: deviceSource)
+                          slot: slot)
         }
     }
 

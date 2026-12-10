@@ -19,7 +19,8 @@ void copyText(const char* text, char* out, size_t size) {
 }  // namespace
 
 Message parseMessage(const char* data, size_t length, Reading& reading, char* error,
-                     size_t errorSize, Clock& clock, char* source, size_t sourceSize) {
+                     size_t errorSize, Clock& clock, char* source, size_t sourceSize,
+                     int* macBrightness) {
   if (length == 0 || length > kMaxMessageBytes) return Message::Invalid;
 
   JsonDocument doc;
@@ -44,7 +45,13 @@ Message parseMessage(const char* data, size_t length, Reading& reading, char* er
   }
 
   JsonArrayConst groups = doc["g"].as<JsonArrayConst>();
-  if (groups.isNull()) return Message::Invalid;
+  if (groups.isNull()) {
+    // The Mac screen's brightness: {"l":562,"v":1}.
+    if (!doc["l"].is<int>()) return Message::Invalid;
+    int l = doc["l"].as<int>();
+    if (macBrightness) *macBrightness = l < 0 ? 0 : (l > 1000 ? 1000 : l);
+    return Message::Brightness;
+  }
 
   Reading r;
   r.ok = true;

@@ -321,6 +321,41 @@ void ui_set_status(int source, const char* text, bool problem) {
 
 void ui_set_summary_status(const char* text, bool problem) { setStatus(summary.status, text, problem); }
 
+namespace {
+lv_obj_t* flashBox = nullptr;
+lv_obj_t* flashLabel = nullptr;
+lv_timer_t* flashTimer = nullptr;
+constexpr uint32_t kFlashMs = 1500;
+}  // namespace
+
+void ui_flash(const char* text) {
+  if (!flashBox) {
+    // On the top layer, so it stays put while screens slide beneath it.
+    flashBox = makePill(lv_layer_top(), "");
+    flashLabel = lv_obj_get_child(flashBox, 0);
+    lv_obj_set_style_text_font(flashLabel, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_pad_hor(flashBox, 28, 0);
+    lv_obj_set_style_pad_ver(flashBox, 16, 0);
+    lv_obj_set_style_bg_opa(flashBox, LV_OPA_90, 0);
+    lv_obj_set_style_border_color(flashBox, kSecondary, 0);
+    lv_obj_set_style_border_width(flashBox, 1, 0);
+    lv_obj_set_style_border_opa(flashBox, LV_OPA_50, 0);
+    // Hides the note and waits to be needed again.
+    flashTimer = lv_timer_create(
+        [](lv_timer_t* t) {
+          lv_obj_add_flag(flashBox, LV_OBJ_FLAG_HIDDEN);
+          lv_timer_pause(t);
+        },
+        kFlashMs, nullptr);
+    lv_timer_pause(flashTimer);
+  }
+  lv_label_set_text(flashLabel, text);
+  lv_obj_center(flashBox);
+  lv_obj_clear_flag(flashBox, LV_OBJ_FLAG_HIDDEN);
+  lv_timer_reset(flashTimer);
+  lv_timer_resume(flashTimer);
+}
+
 void ui_show_screen(int screen, int direction) {
   if (screen < 0 || screen >= ui_screen_count() || screen == shown) return;
   lv_obj_t* root = rootOf(screen);

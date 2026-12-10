@@ -122,12 +122,48 @@ void test_formatting_matches_the_mac() {
 }
 
 void test_brightness_steps_and_wraps() {
-  // Four rising levels, starting near the middle.
+  // Four rising levels, then following the Mac, which is the default.
   TEST_ASSERT_EQUAL(4, kBrightnessLevels);
   for (int i = 1; i < kBrightnessLevels; i++) TEST_ASSERT_TRUE(kBrightness[i] > kBrightness[i - 1]);
-  TEST_ASSERT_TRUE(kDefaultBrightnessLevel > 0 && kDefaultBrightnessLevel < kBrightnessLevels - 1);
-  TEST_ASSERT_EQUAL(3, nextBrightnessLevel(2));
-  TEST_ASSERT_EQUAL(0, nextBrightnessLevel(3));  // brightest wraps to dimmest
+  TEST_ASSERT_EQUAL(kFollowMac, kDefaultBrightnessSetting);
+  TEST_ASSERT_EQUAL(3, nextBrightnessSetting(2));
+  TEST_ASSERT_EQUAL(kFollowMac, nextBrightnessSetting(3));
+  TEST_ASSERT_EQUAL(0, nextBrightnessSetting(kFollowMac));  // wraps to the dimmest
+}
+
+void test_brightness_follows_the_mac() {
+  // Off at the bottom, the brightest level at the top, exponential between.
+  TEST_ASSERT_EQUAL(0, followMacBrightness(0));
+  TEST_ASSERT_EQUAL(0, followMacBrightness(-5));
+  TEST_ASSERT_EQUAL(1, followMacBrightness(10));  // the faintest step, not off
+  TEST_ASSERT_EQUAL(3, followMacBrightness(62));  // one press of the Mac's key
+  TEST_ASSERT_EQUAL(14, followMacBrightness(250));  // 204 * (2 - 1) / 15
+  TEST_ASSERT_EQUAL(41, followMacBrightness(500));  // 204 * (4 - 1) / 15
+  TEST_ASSERT_EQUAL(kBrightness[3], followMacBrightness(1000));
+  TEST_ASSERT_EQUAL(kBrightness[3], followMacBrightness(2000));
+  for (int t = 1; t <= 1000; t++) TEST_ASSERT_TRUE(followMacBrightness(t) >= followMacBrightness(t - 1));
+  // Fades run straight from one to the other, both ways.
+  TEST_ASSERT_EQUAL(38, fadeBrightness(38, 204, 0));
+  TEST_ASSERT_EQUAL(121, fadeBrightness(38, 204, kBrightnessFadeMs / 2));
+  TEST_ASSERT_EQUAL(204, fadeBrightness(38, 204, kBrightnessFadeMs));
+  TEST_ASSERT_EQUAL(121, fadeBrightness(204, 38, kBrightnessFadeMs / 2));
+  TEST_ASSERT_EQUAL(38, fadeBrightness(204, 38, 10 * kBrightnessFadeMs));
+
+  // The message: {"l":562,"v":1}, clamped; anything else without "g" is invalid.
+  Reading r;
+  char error[64], source[kMaxSourceBytes];
+  Clock clock;
+  int l = -1;
+  std::string m = R"({"l":562,"v":1})";
+  TEST_ASSERT_EQUAL(int(Message::Brightness),
+                    int(parseMessage(m.data(), m.size(), r, error, sizeof error, clock, source, sizeof source, &l)));
+  TEST_ASSERT_EQUAL(562, l);
+  m = R"({"l":1500,"v":1})";
+  parseMessage(m.data(), m.size(), r, error, sizeof error, clock, source, sizeof source, &l);
+  TEST_ASSERT_EQUAL(1000, l);
+  m = R"({"l":"bright","v":1})";
+  TEST_ASSERT_EQUAL(int(Message::Invalid),
+                    int(parseMessage(m.data(), m.size(), r, error, sizeof error, clock, source, sizeof source, &l)));
 }
 
 void test_orientation_from_gravity() {
@@ -284,6 +320,7 @@ int main() {
   RUN_TEST(test_pace_and_tint_match_the_mac);
   RUN_TEST(test_formatting_matches_the_mac);
   RUN_TEST(test_brightness_steps_and_wraps);
+  RUN_TEST(test_brightness_follows_the_mac);
   RUN_TEST(test_orientation_from_gravity);
   RUN_TEST(test_orientation_settles_before_turning);
   RUN_TEST(test_clock_from_messages);

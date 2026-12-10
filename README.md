@@ -214,9 +214,20 @@ and what the display shows about the link, are in
   link drops. There's no pairing: a reading isn't secret.
 - The display has three side buttons, labelled "BOOT/-", "PWR" and "+/KEY".
   PWR, in the middle, steps through four brightness levels, up to 80% of
-  the panel's maximum and then back to the dimmest. It starts on the third,
-  and remembers the level you choose. Holding PWR for several seconds powers
+  the panel's maximum, then "follows Mac", then back to the dimmest. A note
+  on the screen says which for a moment. It starts on "follows Mac", and
+  remembers the setting you choose. Holding PWR for several seconds powers
   the board off. - and + switch screens.
+- Following the Mac, the display's brightness tracks the Mac's built-in
+  screen, auto-brightness included, fading to each new level over half a
+  second. The Mac's level is a slider position, and the light grows
+  exponentially along it, so the display's does too: off with the Mac
+  dimmed all the way, about 16% with the Mac at half, and 80% at full. macOS has no public way to read
+  screen brightness, so the app reads it twice a second through the private
+  DisplayServices framework; if a macOS update takes that away, the display
+  stays at its middle level. External monitors don't report their
+  brightness, so with the lid closed the display keeps the last level it
+  was sent.
 - The panel turns off 2 minutes after the Mac disconnects (the Mac asleep,
   shut down, out of range, or the app quit), or 2 minutes after start-up if
   the Mac never connects. It comes back on as soon as the Mac connects. While
@@ -316,7 +327,7 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | `mac/Sources/AgyMeterCore/` | The usage model and pace math, and the display's messages (`DevicePayload`). No UI, no Bluetooth. |
 | `mac/Sources/AgyMeterCore/Providers/` | `UsageProvider`, the interface each source implements, and a folder per source: `Antigravity/` (runs `agy usage` and parses it) and `ClaudeCode/` (reads Claude Code's sign-in and asks the usage endpoint). |
 | `mac/Sources/AgyMeterBLE/` | `DisplayLink`: finds the display, keeps the connection, and writes messages to it. |
-| `mac/Sources/AgyMeter/` | The app: `UsageStore` (polling each provider, and sending each result to the display), `LoginItem`, `Snapshot`, and `Views/` with one file per view. |
+| `mac/Sources/AgyMeter/` | The app: `UsageStore` (polling each provider, and sending each result to the display), `BrightnessFollower` (the built-in screen's brightness, for the display), `LoginItem`, `Snapshot`, and `Views/` with one file per view. |
 | `mac/Tests/AgyMeterCoreTests/` | Swift Testing tests, with a recorded `agy usage --json` answer. |
 | `mac/scripts/` | `build-app.sh` and `test.sh`. |
 | `mac/Resources/Info.plist` | The app bundle's Info.plist. |

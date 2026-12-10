@@ -6,6 +6,7 @@ import Foundation
 /// ```text
 /// {"c":54000,"g":[{"b":[{"r":912,"t":192,"w":300},…],"n":"Gemini"},…],"h":12,"v":1}
 /// {"c":54000,"e":"agy usage timed out","h":12,"v":1}
+/// {"l":562,"v":1}
 /// ```
 ///
 /// `c` and `h` set the display's clock; both are optional. `s` says which
@@ -43,6 +44,15 @@ public enum DevicePayload {
     public static func failure(_ message: String, clock: DeviceClock? = nil, source: String? = nil) -> Data {
         encode(WireFailure(v: version, e: truncated(message, toBytes: maxErrorBytes),
                            c: clock?.secondsSinceMidnight, h: clock?.hourCycle, s: source))
+    }
+
+    /// The Mac screen's brightness, 0...1, for a display set to follow it.
+    public static func brightness(_ level: Double) -> Data {
+        encode(WireBrightness(v: version, l: brightnessThousandths(level)))
+    }
+
+    static func brightnessThousandths(_ level: Double) -> Int {
+        Int((min(max(level, 0), 1) * 1000).rounded())
     }
 
     static func wireBucket(_ b: Bucket, now: Date) -> WireBucket {
@@ -85,6 +95,7 @@ public enum DevicePayload {
     struct WireReading: Encodable { let v: Int; let g: [WireGroup]; let c: Int?; let h: Int?; let s: String? }
     struct WireGroup: Encodable { let n: String; let b: [WireBucket] }
     struct WireBucket: Encodable, Equatable { let w: Int; let r: Int; let t: Int }
+    struct WireBrightness: Encodable { let v: Int; let l: Int }
     struct WireFailure: Encodable { let v: Int; let e: String; let c: Int?; let h: Int?; let s: String? }
 }
 

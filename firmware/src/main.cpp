@@ -159,10 +159,16 @@ void takeMessages(uint32_t now) {
     char error[sizeof sources[0].failure];
     agy::Clock incoming;
     char key[agy::kMaxSourceBytes];
-    agy::Message kind =
-        agy::parseMessage(message, length, next, error, sizeof error, incoming, key, sizeof key);
+    int macBrightness = -1;
+    agy::Message kind = agy::parseMessage(message, length, next, error, sizeof error, incoming, key, sizeof key,
+                                          &macBrightness);
     if (kind == agy::Message::Invalid) {
       Serial.printf("agymeter: ignored a message that isn't a v1 reading (%u bytes)\n", unsigned(length));
+      continue;
+    }
+    if (kind == agy::Message::Brightness) {
+      brightness_set_mac(macBrightness);
+      Serial.printf("agymeter: Mac screen brightness %d/1000\n", macBrightness);
       continue;
     }
     // Take the time from any valid message that carried one.
@@ -264,8 +270,12 @@ void loop() {
 
   switch (pressed) {
     case Button::Power: {
-      int level = brightness_step();
-      Serial.printf("agymeter: brightness level %d of %d\n", level + 1, agy::kBrightnessLevels);
+      int setting = brightness_step();
+      char text[40];
+      if (setting == agy::kFollowMac) snprintf(text, sizeof text, "Brightness: follows Mac");
+      else snprintf(text, sizeof text, "Brightness %d of %d", setting + 1, agy::kBrightnessLevels);
+      ui_flash(text);
+      Serial.printf("agymeter: %s\n", text);
       break;
     }
     case Button::Minus:
@@ -294,6 +304,7 @@ void loop() {
     updateClock(now);
     lastStatusMs = now;
   }
+  brightness_tick(now);
   lv_timer_handler();
   delay(5);
 }

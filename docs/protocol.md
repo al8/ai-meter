@@ -83,6 +83,24 @@ so instead of resending old numbers:
 The display then shows `--` on both cards of that source's screen and the
 message in its status line.
 
+### Screen brightness
+
+For the display's "follows Mac" brightness setting, the Mac sends its
+built-in screen's brightness whenever it changes by 1.5% or more, and again
+when the link comes back:
+
+```json
+{"l":562,"v":1}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `l` | The Mac's built-in screen brightness, in thousandths: `0` to `1000`. |
+
+The display maps it onto its own range on an exponential curve, `0` being
+off, and ignores it while set to a fixed level. The Mac always sends `0`
+and `1000`, however small the change to them. A display with older firmware ignores the message.
+
 ### The time
 
 The display has no clock of its own worth trusting, so the Mac sends its

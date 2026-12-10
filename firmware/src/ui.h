@@ -34,6 +34,10 @@ void ui_set_status(int source, const char* text, bool problem);
 // The summary's status line, the same way.
 void ui_set_summary_status(const char* text, bool problem);
 
+// A note over whatever screen is shown, e.g. "Brightness 2 of 4", for a
+// moment.
+void ui_flash(const char* text);
+
 // Shows screen `screen` (kSummaryScreen, or a source's index + 1): at once
 // when `direction` is 0, else sliding in from the right (+1, the next
 // screen) or the left (-1, the previous one).

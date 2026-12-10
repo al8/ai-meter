@@ -96,6 +96,12 @@ import Testing
         #expect(json(data) == #"{"e":""# + String(repeating: "é", count: 30) + #"","v":1}"#)
     }
 
+    @Test func brightnessIsThousandthsClamped() {
+        #expect(String(decoding: DevicePayload.brightness(0.5625), as: UTF8.self) == #"{"l":563,"v":1}"#)
+        #expect(String(decoding: DevicePayload.brightness(1.4), as: UTF8.self) == #"{"l":1000,"v":1}"#)
+        #expect(String(decoding: DevicePayload.brightness(-0.1), as: UTF8.self) == #"{"l":0,"v":1}"#)
+    }
+
     @Test func truncationKeepsCharactersWhole() {
         #expect(DevicePayload.truncated("ab😀cd", toBytes: 4) == "ab")
         #expect(DevicePayload.truncated("ab😀cd", toBytes: 6) == "ab😀")

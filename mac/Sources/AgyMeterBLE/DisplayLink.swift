@@ -4,7 +4,8 @@ import Observation
 
 /// The Bluetooth LE link to an AgyMeter display (docs/protocol.md). Finds the
 /// display by its service, connects, and writes each message handed to
-/// `send`. It keeps the newest message from each source and writes them
+/// `send`. It keeps the newest message in each slot (a source's readings,
+/// the screen brightness) and writes them
 /// again whenever the link comes back, so a display that was out of range
 /// catches up on every screen.
 @MainActor @Observable
@@ -34,7 +35,7 @@ public final class DisplayLink: NSObject {
     @ObservationIgnored private var central: CBCentralManager?
     @ObservationIgnored private var peripheral: CBPeripheral?
     @ObservationIgnored private var reading: CBCharacteristic?
-    /// The newest message per source ("" for the default, Antigravity).
+    /// The newest message per slot.
     @ObservationIgnored private var newest: [String: Data] = [:]
 
     /// The display connected to last, tried first next time.
@@ -51,17 +52,17 @@ public final class DisplayLink: NSObject {
     }
 
     /// Writes `data` now if connected, else as soon as the link is up. A
-    /// newer message from the same `source` replaces one not yet written.
-    public func send(_ data: Data, source: String? = nil) {
-        let key = source ?? ""
-        newest[key] = data
-        write(key)
+    /// newer message in the same `slot` replaces one not yet written, and
+    /// each slot's newest is written again whenever the link comes back.
+    public func send(_ data: Data, slot: String) {
+        newest[slot] = data
+        write(slot)
     }
 
-    /// Writes the newest message of `source`, or of every source.
-    private func write(_ source: String? = nil) {
+    /// Writes the newest message of `slot`, or of every slot.
+    private func write(_ slot: String? = nil) {
         guard let peripheral, let reading, peripheral.state == .connected else { return }
-        let keys = source.map { [$0] } ?? newest.keys.sorted()
+        let keys = slot.map { [$0] } ?? newest.keys.sorted()
         for key in keys {
             if let data = newest[key] { peripheral.writeValue(data, for: reading, type: .withResponse) }
         }

@@ -10,6 +10,7 @@ struct AgyMeterApp: App {
     // is made once, and @Observable drives the updates.
     private let display: DisplayLink
     private let store: UsageStore
+    private let brightness: BrightnessFollower
     private let loginItem = LoginItem()
 
     init() {
@@ -20,7 +21,9 @@ struct AgyMeterApp: App {
         UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": 50])
         display = DisplayLink()
         store = UsageStore(display: display)
+        brightness = BrightnessFollower(display: display)
         display.start()
+        brightness.start()
     }
 
     var body: some Scene {
