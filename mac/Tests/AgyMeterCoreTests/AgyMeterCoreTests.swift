@@ -97,14 +97,6 @@ private func date(_ iso: String) -> Date { UsageParser.parseDate(iso)! }
         #expect(b.current(at: reset.addingTimeInterval(-60)).remaining == 0.1)
     }
 
-    @Test func tightestBucket() {
-        let group = QuotaGroup(name: "G", models: [], buckets: [
-            Bucket(id: "w", name: "w", window: .weekly, remaining: 0.4, resetsAt: reset.addingTimeInterval(86400)),
-            fiveHour(remaining: 0.9, resetsAt: reset),
-        ])
-        #expect(group.tightest(at: reset.addingTimeInterval(-3600))?.id == "w")
-    }
-
     @Test func remainingIsClamped() {
         #expect(fiveHour(remaining: 1.3, resetsAt: nil).remaining == 1)
         #expect(fiveHour(remaining: -0.2, resetsAt: nil).remaining == 0)

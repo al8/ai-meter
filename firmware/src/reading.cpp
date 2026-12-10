@@ -2,8 +2,6 @@
 
 #include <stdio.h>
 
-#include <initializer_list>
-
 namespace agy {
 
 Bucket current(const Bucket& b, uint32_t elapsedMs) {
@@ -36,14 +34,6 @@ Tint tint(const Bucket& b, Pace p) {
   if (p == Pace::Exhausted || b.remaining < 0.2f) return Tint::Red;
   if (p == Pace::Ahead || b.remaining < 0.5f) return Tint::Amber;
   return Tint::Green;
-}
-
-const Bucket* tightest(const Group& g) {
-  const Bucket* best = nullptr;
-  for (const Bucket* b : {&g.fiveHour, &g.weekly}) {
-    if (b->present && (!best || b->remaining < best->remaining)) best = b;
-  }
-  return best;
 }
 
 void formatDuration(int32_t minutes, char* out, size_t n) {

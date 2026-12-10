@@ -3,11 +3,10 @@
 A macOS menu bar meter for your Google Antigravity quota, and a desk
 display that shows the same numbers.
 
-The menu bar shows how much Gemini quota is left, such as `91%`: the lower
-of its 5-hour and weekly limits. It updates about once a minute, and shows
-`?%` when a refresh fails; the panel says why. Click it to open a panel with
-a card for
-each model group (Gemini, Claude/GPT). Each card shows:
+The menu bar shows how much of Gemini's 5-hour limit is left, such as
+`91%`. It updates about once a minute, and shows `?%` when a refresh fails;
+the panel says why. Click it to open a panel with a card for each model group
+(Gemini, Claude/GPT). Each card shows:
 
 - the 5-hour and weekly limits, each as a bar of what's left
 - a pace marker: a thin vertical line where the bar would be if you'd used
@@ -87,13 +86,13 @@ looks for `agy` in this order: `$AGY_PATH`, `~/.gemini/bin/agy`,
 
 ### The menu bar number
 
-The number is what's left of Gemini's tightest limit: the lower of its
-5-hour and weekly limits, rounded down so it never reads more than you have.
-The other groups are in the panel only.
+The number is what's left of Gemini's 5-hour limit, rounded down so it
+never reads more than you have. The weekly limit and the other groups are
+in the panel only.
 
 | Shows | Means |
 | --- | --- |
-| `91%` | 91% of Gemini's tightest limit is left. |
+| `91%` | 91% of Gemini's 5-hour limit is left. |
 | `…` | The first reading hasn't arrived yet. |
 | `?%` | The last refresh failed. The panel says why and keeps showing the last good reading, if there was one. |
 

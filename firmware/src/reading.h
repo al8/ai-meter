@@ -54,9 +54,6 @@ Pace pace(const Bucket& b);
 // Red under 20% or used up; amber under 50% or ahead of pace; else green.
 Tint tint(const Bucket& b, Pace p);
 
-// The bucket with the least left (5-hour on a tie), or nullptr.
-const Bucket* tightest(const Group& g);
-
 // "<1m", "42m", "4h 10m", "3d 8h".
 void formatDuration(int32_t minutes, char* out, size_t n);
 

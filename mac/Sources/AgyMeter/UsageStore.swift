@@ -89,15 +89,15 @@ final class UsageStore {
         await refresh()
     }
 
-    /// Menu bar text: what's left of the Gemini group's tightest limit,
+    /// Menu bar text: what's left of the Gemini group's 5-hour limit,
     /// "91%". The panel has the other groups. Falls back to the first group
     /// if none is named Gemini. "?%" when the last refresh failed (the
     /// panel says why) or there's nothing to show; "…" before the first read.
     func menuBarText(at now: Date) -> String {
         if error != nil { return "?%" }
         guard let report else { return "…" }
-        guard let group = Self.mainGroup(of: report), let tightest = group.tightest(at: now)
+        guard let group = Self.mainGroup(of: report), let fiveHour = group.fiveHour
         else { return "?%" }
-        return Format.percent(tightest.remaining)
+        return Format.percent(fiveHour.current(at: now).remaining)
     }
 }

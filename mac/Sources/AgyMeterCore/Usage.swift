@@ -117,11 +117,6 @@ public struct QuotaGroup: Sendable, Equatable, Identifiable {
 
     public var fiveHour: Bucket? { buckets.first { $0.window == .fiveHour } }
     public var weekly: Bucket? { buckets.first { $0.window == .weekly } }
-
-    /// The bucket with the least left at `now`: the group's real limit.
-    public func tightest(at now: Date) -> Bucket? {
-        buckets.map { $0.current(at: now) }.min { $0.remaining < $1.remaining }
-    }
 }
 
 public struct UsageReport: Sendable, Equatable {
