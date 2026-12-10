@@ -26,7 +26,8 @@ Message parse(const std::string& json, Reading& r, char* error = nullptr, size_t
     errorSize = sizeof scratch;
   }
   Clock clock;
-  return parseMessage(json.data(), json.size(), r, error, errorSize, clock);
+  char source[kMaxSourceBytes];
+  return parseMessage(json.data(), json.size(), r, error, errorSize, clock, source, sizeof source);
 }
 
 }  // namespace
@@ -158,23 +159,24 @@ void test_orientation_settles_before_turning() {
 void test_clock_from_messages() {
   Reading r;
   char error[64];
+  char source[kMaxSourceBytes];
   Clock clock;
   std::string reading = R"({"c":54000,"g":[{"n":"G","b":[]}],"h":12,"v":1})";
   TEST_ASSERT_EQUAL(int(Message::Reading),
-                    int(parseMessage(reading.data(), reading.size(), r, error, sizeof error, clock)));
+                    int(parseMessage(reading.data(), reading.size(), r, error, sizeof error, clock, source, sizeof source)));
   TEST_ASSERT_EQUAL(54000, clock.secondsOfDay);
   TEST_ASSERT_TRUE(clock.twelveHour);
 
   Clock fromFailure;
   std::string failure = R"({"c":3600,"e":"timed out","v":1})";
-  parseMessage(failure.data(), failure.size(), r, error, sizeof error, fromFailure);
+  parseMessage(failure.data(), failure.size(), r, error, sizeof error, fromFailure, source, sizeof source);
   TEST_ASSERT_EQUAL(3600, fromFailure.secondsOfDay);
   TEST_ASSERT_FALSE(fromFailure.twelveHour);  // no "h": 24-hour
 
   // An invalid message, or one without "c", leaves the clock alone.
   Clock untouched;
   std::string invalid = R"({"c":100,"v":2})";
-  parseMessage(invalid.data(), invalid.size(), r, error, sizeof error, untouched);
+  parseMessage(invalid.data(), invalid.size(), r, error, sizeof error, untouched, source, sizeof source);
   TEST_ASSERT_EQUAL(-1, untouched.secondsOfDay);
   parse(kExample, r);
   TEST_ASSERT_EQUAL(-1, untouched.secondsOfDay);
@@ -201,6 +203,37 @@ void test_clock_counts_on_and_formats() {
   TEST_ASSERT_EQUAL_STRING("09:00", s);
 }
 
+void test_source_key() {
+  Reading r;
+  char error[64];
+  char source[kMaxSourceBytes] = "x";
+  Clock clock;
+  std::string antigravity = kExample;
+  parseMessage(antigravity.data(), antigravity.size(), r, error, sizeof error, clock, source, sizeof source);
+  TEST_ASSERT_EQUAL_STRING("", source);  // no "s": the default source
+
+  std::string claude = R"({"g":[{"b":[{"r":650,"t":30,"w":300}],"n":"Plan"}],"s":"claude","v":1})";
+  TEST_ASSERT_EQUAL(int(Message::Reading),
+                    int(parseMessage(claude.data(), claude.size(), r, error, sizeof error, clock, source, sizeof source)));
+  TEST_ASSERT_EQUAL_STRING("claude", source);
+  TEST_ASSERT_EQUAL_FLOAT(0.65f, r.groups[0].fiveHour.remaining);
+
+  std::string failure = R"({"e":"Claude Code sign-in expired","s":"claude","v":1})";
+  TEST_ASSERT_EQUAL(int(Message::Failure),
+                    int(parseMessage(failure.data(), failure.size(), r, error, sizeof error, clock, source, sizeof source)));
+  TEST_ASSERT_EQUAL_STRING("claude", source);
+  TEST_ASSERT_EQUAL_STRING("Claude Code sign-in expired", error);
+}
+
+void test_screens_step_and_wrap() {
+  TEST_ASSERT_EQUAL(1, stepScreen(0, +1, 2));
+  TEST_ASSERT_EQUAL(0, stepScreen(1, +1, 2));
+  TEST_ASSERT_EQUAL(1, stepScreen(0, -1, 2));
+  TEST_ASSERT_EQUAL(2, stepScreen(0, -1, 3));
+  TEST_ASSERT_EQUAL(0, stepScreen(5, +1, 3));  // out of range: start over
+  TEST_ASSERT_EQUAL(0, stepScreen(0, +1, 1));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parses_the_protocol_example);
@@ -216,5 +249,7 @@ int main() {
   RUN_TEST(test_orientation_settles_before_turning);
   RUN_TEST(test_clock_from_messages);
   RUN_TEST(test_clock_counts_on_and_formats);
+  RUN_TEST(test_source_key);
+  RUN_TEST(test_screens_step_and_wrap);
   return UNITY_END();
 }

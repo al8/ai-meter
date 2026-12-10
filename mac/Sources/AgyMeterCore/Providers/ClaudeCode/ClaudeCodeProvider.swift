@@ -1,0 +1,103 @@
+import Foundation
+
+/// Your Claude plan's own limits, as Claude Code's `/usage` shows them: the
+/// 5-hour session and the weekly limit.
+///
+/// It reads the sign-in Claude Code keeps in the login Keychain ("Claude
+/// Code-credentials") through Apple's `security` tool, so the one-time
+/// Keychain permission belongs to that tool and survives rebuilds of this
+/// app. Then it asks Anthropic's usage endpoint with it. Read-only: the token
+/// is never refreshed (Claude Code owns it), stored, logged, or sent
+/// anywhere but api.anthropic.com.
+public struct ClaudeCodeProvider: UsageProvider {
+    public let id = "claude"
+    public let displayName = "Claude Code"
+    public let deviceSource: String? = "claude"
+    /// The endpoint is rate limited and shared with Claude Code itself.
+    public let pollInterval: Duration = .seconds(180)
+    public let minimumGap: Duration = .seconds(120)
+
+    static let usageURL = URL(string: "https://api.anthropic.com/api/oauth/usage")!
+    static let keychainService = "Claude Code-credentials"
+    static let security = URL(fileURLWithPath: "/usr/bin/security")
+
+    public init() {}
+
+    public func fetchUsage() async throws(UsageError) -> UsageReport {
+        let credentials = try await readCredentials()
+        if credentials.isExpired(at: Date()) {
+            throw UsageError(
+                summary: "Claude Code sign-in expired",
+                hint: "Claude Code renews its sign-in when you use it. Run `claude` once, then refresh."
+            )
+        }
+        return try await fetch(with: credentials)
+    }
+
+    private func readCredentials() async throws(UsageError) -> ClaudeCodeUsageParser.Credentials {
+        // Long enough to answer the Keychain's permission prompt.
+        let outcome = await ProcessRunner.run(
+            Self.security, arguments: ["find-generic-password", "-s", Self.keychainService, "-w"], timeout: 60)
+        switch outcome {
+        case .exited(0, let stdout, _):
+            if let credentials = ClaudeCodeUsageParser.credentials(from: stdout) { return credentials }
+            throw UsageError(summary: "Couldn't read Claude Code's sign-in",
+                             hint: "The Keychain item \"\(Self.keychainService)\" isn't in the expected format.")
+        case .exited(44, _, _):
+            // errSecItemNotFound.
+            throw UsageError(summary: "Claude Code isn't signed in",
+                             hint: "Sign in to Claude Code (run `claude`), then refresh.")
+        default:
+            throw UsageError(
+                summary: "Couldn't read Claude Code's sign-in",
+                hint: "macOS asks whether \"security\" may use \"\(Self.keychainService)\" in your keychain: choose Always Allow, then refresh."
+            )
+        }
+    }
+
+    private func fetch(with credentials: ClaudeCodeUsageParser.Credentials) async throws(UsageError) -> UsageReport {
+        var request = URLRequest(url: Self.usageURL, timeoutInterval: 20)
+        request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+        request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("AgyMeter/\(Self.version)", forHTTPHeaderField: "User-Agent")
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await Self.session.data(for: request)
+        } catch {
+            throw UsageError(summary: "Can't reach api.anthropic.com",
+                             hint: (error as NSError).localizedDescription)
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        switch status {
+        case 200:
+            if let report = ClaudeCodeUsageParser.usage(from: data) { return report }
+            throw UsageError(summary: "Couldn't read Claude's usage answer")
+        case 401, 403:
+            throw UsageError(
+                summary: "Claude Code sign-in was refused",
+                hint: "Claude Code renews its sign-in when you use it. Run `claude` once, then refresh."
+            )
+        case 429:
+            let header = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After")
+            let wait = header.flatMap(TimeInterval.init) ?? 600
+            throw UsageError(summary: "Claude usage: asked too often, waiting",
+                             hint: "Anthropic asked to wait before asking again.", retryAfter: wait)
+        default:
+            throw UsageError(summary: "Claude usage: HTTP \(status)")
+        }
+    }
+
+    /// No cookies, no cache: nothing about the request is kept.
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        return URLSession(configuration: config)
+    }()
+
+    private static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+    }
+}

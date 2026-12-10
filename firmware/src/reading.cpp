@@ -75,4 +75,10 @@ void formatClock(int32_t secondsOfDay, bool twelveHour, char* out, size_t n) {
   }
 }
 
+int stepScreen(int current, int delta, int count) {
+  if (count <= 0) return 0;
+  if (current < 0 || current >= count) return 0;
+  return ((current + delta) % count + count) % count;
+}
+
 }  // namespace agy

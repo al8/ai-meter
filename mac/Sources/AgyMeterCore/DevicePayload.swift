@@ -8,7 +8,9 @@ import Foundation
 /// {"c":54000,"e":"agy usage timed out","h":12,"v":1}
 /// ```
 ///
-/// `c` and `h` set the display's clock; both are optional.
+/// `c` and `h` set the display's clock; both are optional. `s` says which
+/// provider's screen the message is for (`"s":"claude"`); left out for
+/// Antigravity, the display's default.
 public enum DevicePayload {
     public static let version = 1
     /// The display ignores longer writes.
@@ -21,7 +23,8 @@ public enum DevicePayload {
     /// A reading as it stands at `now`: limits whose reset has passed are
     /// sent full and not started. Groups past `maxGroups`, or that would push
     /// the write past `maxBytes`, are left off the end.
-    public static func reading(_ report: UsageReport, at now: Date, clock: DeviceClock? = nil) -> Data {
+    public static func reading(_ report: UsageReport, at now: Date, clock: DeviceClock? = nil,
+                               source: String? = nil) -> Data {
         var groups = report.groups.prefix(maxGroups).map { group in
             WireGroup(
                 n: truncated(group.shortName, toBytes: maxNameBytes),
@@ -29,16 +32,17 @@ public enum DevicePayload {
             )
         }
         while true {
-            let data = encode(WireReading(v: version, g: groups, c: clock?.secondsSinceMidnight, h: clock?.hourCycle))
+            let data = encode(WireReading(v: version, g: groups, c: clock?.secondsSinceMidnight,
+                                          h: clock?.hourCycle, s: source))
             if data.count <= maxBytes || groups.isEmpty { return data }
             groups.removeLast()
         }
     }
 
-    /// A failed refresh: the display shows `?%` and this message.
-    public static func failure(_ message: String, clock: DeviceClock? = nil) -> Data {
+    /// A failed refresh: the display shows `--` and this message.
+    public static func failure(_ message: String, clock: DeviceClock? = nil, source: String? = nil) -> Data {
         encode(WireFailure(v: version, e: truncated(message, toBytes: maxErrorBytes),
-                           c: clock?.secondsSinceMidnight, h: clock?.hourCycle))
+                           c: clock?.secondsSinceMidnight, h: clock?.hourCycle, s: source))
     }
 
     static func wireBucket(_ b: Bucket, now: Date) -> WireBucket {
@@ -78,10 +82,10 @@ public enum DevicePayload {
     }
 
     // Optional fields are left out when nil.
-    struct WireReading: Encodable { let v: Int; let g: [WireGroup]; let c: Int?; let h: Int? }
+    struct WireReading: Encodable { let v: Int; let g: [WireGroup]; let c: Int?; let h: Int?; let s: String? }
     struct WireGroup: Encodable { let n: String; let b: [WireBucket] }
     struct WireBucket: Encodable, Equatable { let w: Int; let r: Int; let t: Int }
-    struct WireFailure: Encodable { let v: Int; let e: String; let c: Int?; let h: Int? }
+    struct WireFailure: Encodable { let v: Int; let e: String; let c: Int?; let h: Int?; let s: String? }
 }
 
 /// The local time for the display's clock: seconds since midnight, and

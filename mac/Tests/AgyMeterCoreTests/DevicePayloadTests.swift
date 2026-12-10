@@ -38,6 +38,18 @@ import Testing
             #"{"c":54000,"e":"agy usage timed out","h":12,"v":1}"#)
     }
 
+    @Test func sourceKeyIsAddedWhenGiven() {
+        let report = UsageReport(groups: [
+            QuotaGroup(name: "Plan", models: [], buckets: [bucket(.fiveHour, 0.65, resetIn: 30)]),
+        ], fetchedAt: now)
+        #expect(json(DevicePayload.reading(report, at: now, source: "claude")) ==
+            #"{"g":[{"b":[{"r":650,"t":30,"w":300}],"n":"Plan"}],"s":"claude","v":1}"#)
+        #expect(json(DevicePayload.failure("Claude Code sign-in expired", source: "claude")) ==
+            #"{"e":"Claude Code sign-in expired","s":"claude","v":1}"#)
+        // Antigravity's messages stay as they were.
+        #expect(!json(DevicePayload.reading(report, at: now)).contains(#""s""#))
+    }
+
     @Test func clockFollowsTimeZoneAndLocale() {
         // 20:00 UTC is 15:00 in New York (EST) and 21:00 in Berlin (CET).
         let ny = DeviceClock.at(now, timeZone: TimeZone(identifier: "America/New_York")!, locale: Locale(identifier: "en_US"))

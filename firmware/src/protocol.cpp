@@ -19,12 +19,14 @@ void copyText(const char* text, char* out, size_t size) {
 }  // namespace
 
 Message parseMessage(const char* data, size_t length, Reading& reading, char* error,
-                     size_t errorSize, Clock& clock) {
+                     size_t errorSize, Clock& clock, char* source, size_t sourceSize) {
   if (length == 0 || length > kMaxMessageBytes) return Message::Invalid;
 
   JsonDocument doc;
   if (deserializeJson(doc, data, length)) return Message::Invalid;
   if (doc["v"] != 1) return Message::Invalid;
+
+  copyText(doc["s"] | "", source, sourceSize);
 
   // The clock is taken from a valid message only.
   auto takeClock = [&] {

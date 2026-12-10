@@ -1,12 +1,13 @@
 # AgyMeter
 
-A macOS menu bar meter for your Google Antigravity quota, and a desk
-display that shows the same numbers.
+A macOS menu bar meter for your AI usage limits, Google Antigravity's and
+Claude Code's, and a desk display that shows them.
 
 The menu bar shows how much of Gemini's 5-hour limit is left, such as
 `91%`. It updates about once a minute, and shows `?%` when a refresh fails;
-the panel says why. Click it to open a panel with a card for each model group
-(Gemini, Claude/GPT). Each card shows:
+the panel says why. Click it to open a panel with a section for each source:
+Antigravity, with a card for each of its model groups (Gemini, Claude/GPT),
+and Claude Code, with your Claude plan's own limits. Each card shows:
 
 - the 5-hour and weekly limits, each as a bar of what's left
 - a pace marker: a thin vertical line where the bar would be if you'd used
@@ -19,15 +20,20 @@ The panel also has Refresh, Start at login and Quit, and a line saying
 whether the desk display is connected.
 
 The desk display is a Waveshare ESP32-C6-Touch-AMOLED-2.16 running this
-repo's firmware. The Mac app sends it each reading over Bluetooth LE; it shows
-the time, a card each for Gemini's 5-hour and weekly limits, and the state of
-its link to the Mac.
+repo's firmware. The Mac app sends it each reading over Bluetooth LE. It has
+a screen for Antigravity (Gemini's limits) and one for Claude Code; the - and
++ buttons switch between them. Each shows the time, a card each for the
+5-hour and weekly limits, and the state of its link to the Mac.
 
 ## Requirements
 
 - macOS 14 or later
 - Antigravity, with its CLI at `~/.gemini/bin/agy` and you signed in. Check
   with `agy usage`. If the CLI is somewhere else, set `AGY_PATH`.
+- For the Claude Code section: Claude Code, signed in with a Claude plan.
+  The first time, macOS asks whether `security` may use "Claude
+  Code-credentials" in your keychain: choose Always Allow (see
+  [Claude Code](#claude-code)).
 - Swift 6 (Xcode or the Command Line Tools) to build
 - For the desk display: the Waveshare board, PlatformIO to build and flash
   its firmware, and Bluetooth allowed for AgyMeter (macOS asks the first
@@ -36,6 +42,13 @@ its link to the Mac.
 ## How it works
 
 ### Where the numbers come from
+
+Each source has its own provider in the Mac app
+(`mac/Sources/AgyMeterCore/Providers/`), all with the same interface, and
+its own screen on the display. A source can be added later without changing
+the rest; see [Adding a source](#adding-a-source).
+
+#### Antigravity
 
 AgyMeter runs the Antigravity CLI's own quota command, `agy usage --json`,
 and reads its answer. AgyMeter only reads; it never changes anything in
@@ -57,27 +70,54 @@ since it last refilled.
 AgyMeter doesn't call Antigravity's internal language server. Its API needs a
 token the app passes privately, so outside tools get turned away.
 
+#### Claude Code
+
+Your Claude plan's own limits, the ones Claude Code's `/usage` shows: the
+5-hour session and the weekly limit across models.
+
+1. AgyMeter reads the sign-in Claude Code keeps in your login keychain, the
+   item "Claude Code-credentials", by running Apple's
+   `security find-generic-password`. The keychain permission you give
+   belongs to `security`, so it lasts across rebuilds of AgyMeter.
+2. With that token it asks Anthropic's usage endpoint,
+   `GET https://api.anthropic.com/api/oauth/usage`, which answers with the
+   percentage used and the reset time of each limit.
+
+AgyMeter only reads the token. It never refreshes it (Claude Code does that
+when you use it), and never stores it, logs it or sends it anywhere but
+api.anthropic.com. If Claude Code hasn't been used for a while, its token
+may have run out: the section and the display say "Claude Code sign-in
+expired" until you use Claude Code again.
+
+Model-scoped weekly limits (such as Opus) and extra usage aren't shown. The
+endpoint isn't a documented public API, so it may change.
+
 ### When it refreshes
 
-| Trigger | When |
-| --- | --- |
-| Regular poll | 60 seconds after the previous poll finishes |
-| Mac wakes from sleep | Straight away |
-| You open the panel | Straight away, unless the last refresh attempt was under 20 seconds ago |
-| Refresh button | Straight away |
+Each source refreshes on its own schedule:
+
+| Trigger | Antigravity | Claude Code |
+| --- | --- | --- |
+| Regular poll | 60 seconds after the previous poll finishes | 3 minutes after the previous poll finishes |
+| Mac wakes from sleep | Straight away | Straight away, unless the last try was under 2 minutes ago |
+| You open the panel | Straight away, unless the last try was under 20 seconds ago | Likewise, and not within 2 minutes of the last try |
+| Refresh button | Straight away | Straight away, unless the last try was under 2 minutes ago |
 
 A run of `agy usage` takes about 3 seconds, so the regular poll brings a new
 reading about every 63 seconds. At worst the numbers are about a minute
-behind your usage; opening the panel catches them up.
+behind your usage; opening the panel catches them up. Claude's usage
+endpoint is rate limited and shared with Claude Code itself, so it's asked
+less often and never twice within 2 minutes. If it asks AgyMeter to wait,
+AgyMeter waits as long as it says.
 
-- **Refreshes never overlap.** A trigger that fires while a refresh is running
-  is skipped, not queued.
+- **Refreshes never overlap.** A trigger that fires while a source's refresh
+  is running is skipped for that source, not queued.
 - **Failures aren't retried early.** A run still going after 30 seconds is
   stopped. A failed refresh shows `?%`, and the next try is the next poll
   or any other trigger.
 
-To poll more or less often, change `pollInterval` in
-`mac/Sources/AgyMeter/UsageStore.swift` and rebuild. Each run is light, so 30
+To poll more or less often, change a provider's `pollInterval` (in
+`mac/Sources/AgyMeterCore/Providers/`) and rebuild. Each run is light, so 30
 seconds would be fine.
 
 AgyMeter is a menu bar app, so it doesn't get your shell's `PATH`. It
@@ -87,8 +127,8 @@ looks for `agy` in this order: `$AGY_PATH`, `~/.gemini/bin/agy`,
 ### The menu bar number
 
 The number is what's left of Gemini's 5-hour limit, rounded down so it
-never reads more than you have. The weekly limit and the other groups are
-in the panel only.
+never reads more than you have. The weekly limit, the other groups and
+Claude Code are in the panel only.
 
 | Shows | Means |
 | --- | --- |
@@ -137,16 +177,19 @@ A limit that hasn't started has no marker.
 
 ### The desk display
 
-The screen has three parts:
+The display has a screen for each source: Antigravity, then Claude Code.
+Press + for the next screen and - for the previous one; the screen slides
+across, and the display remembers which one you left it on. Every screen
+has the same three parts:
 
-- a header with the Antigravity icon and the time, which the Mac sends
-  with each reading in its own 12- or 24-hour format
+- a header with the source's icon and the time, which the Mac sends with
+  each reading in its own 12- or 24-hour format
 - two cards, 5-hour (blue) and Weekly (green), each with the percentage
   left, a glowing bar with the pace marker, and when the limit resets. A
-  bar turns amber or red by the same rules as in the panel. Only Gemini's
-  limits are shown; Claude/GPT stay in the panel.
+  bar turns amber or red by the same rules as in the panel. The
+  Antigravity screen shows Gemini's limits; Claude/GPT stay in the panel.
 - a status line at the bottom: "Updated 2m ago" in grey, or the problem in
-  amber, such as "Mac disconnected" or why the last refresh failed
+  amber, such as "Mac disconnected" or why that source's last refresh failed
 
 The Mac app and the display talk over Bluetooth LE: the app writes each
 reading as a small JSON object to the display's own service. The format,
@@ -154,8 +197,8 @@ and what the display shows about the link, are in
 [docs/protocol.md](docs/protocol.md).
 
 - The Mac sends a reading after every refresh, failed ones included, and
-  again as soon as it connects, so a display that was out of range catches
-  up.
+  each source's newest again as soon as it connects, so a display that was
+  out of range catches up on every screen.
 - The display counts the reset times down itself, so its countdowns stay
   right between readings.
 - The Mac app finds the display by its service, remembers it, and reconnects when the
@@ -164,12 +207,23 @@ and what the display shows about the link, are in
   PWR, in the middle, steps through four brightness levels, up to 80% of
   the panel's maximum and then back to the dimmest. It starts on the third,
   and remembers the level you choose. Holding PWR for several seconds powers
-  the board off. The - and + buttons are read but don't do anything yet.
+  the board off. - and + switch screens.
 - The picture turns to match how the display is held: upright, upside down
   or on either side. The motion sensor is read ten times a second, and the
   display turns once a clear tilt has held for 300 ms; lying flat, it keeps
   its last orientation. The panel itself does the rotating, so it costs no
   memory.
+
+### Adding a source
+
+Another AI company takes, on the Mac, a folder in
+`mac/Sources/AgyMeterCore/Providers/` with a type conforming to
+`UsageProvider` (`UsageProvider.swift` says what it must give), and a line
+in `UsageStore.defaultProviders()`. On the display, it takes a file in
+`firmware/src/sources/` defining its `SourceInfo`, its icon (made with
+`firmware/tools/make_logo.swift`), and a line in `kSources`
+(`firmware/src/sources.cpp`). The provider's `deviceSource` and the
+`SourceInfo`'s `key` must match: they're the messages' `s` key.
 
 ## Build and run
 
@@ -240,9 +294,10 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | Path | What |
 | --- | --- |
 | `mac/` | The macOS menu bar app, a Swift package. |
-| `mac/Sources/AgyMeterCore/` | Finds and runs `agy`, parses its answer, does the pace math, and builds the display's messages (`DevicePayload`). No UI, no Bluetooth. |
+| `mac/Sources/AgyMeterCore/` | The usage model and pace math, and the display's messages (`DevicePayload`). No UI, no Bluetooth. |
+| `mac/Sources/AgyMeterCore/Providers/` | `UsageProvider`, the interface each source implements, and a folder per source: `Antigravity/` (runs `agy usage` and parses it) and `ClaudeCode/` (reads Claude Code's sign-in and asks the usage endpoint). |
 | `mac/Sources/AgyMeterBLE/` | `DisplayLink`: finds the display, keeps the connection, and writes messages to it. |
-| `mac/Sources/AgyMeter/` | The app: `UsageStore` (polling, and sending each result to the display), `LoginItem`, `Snapshot`, and `Views/` with one file per view. |
+| `mac/Sources/AgyMeter/` | The app: `UsageStore` (polling each provider, and sending each result to the display), `LoginItem`, `Snapshot`, and `Views/` with one file per view. |
 | `mac/Tests/AgyMeterCoreTests/` | Swift Testing tests, with a recorded `agy usage --json` answer. |
 | `mac/scripts/` | `build-app.sh` and `test.sh`. |
 | `mac/Resources/Info.plist` | The app bundle's Info.plist. |
@@ -254,13 +309,14 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | `firmware/src/imu.cpp` | The QMI8658 motion sensor's accelerometer. |
 | `firmware/src/orientation.cpp` | Which way up the display is, from the accelerometer. |
 | `firmware/src/brightness.cpp` | The four brightness levels, saved on the board. |
-| `firmware/src/ui.cpp` | The meter screen. |
-| `firmware/src/antigravity_logo.c` | The Antigravity icon as an LVGL image, generated by `firmware/tools/make_logo.swift` from the icon on [antigravity.google/press](https://antigravity.google/press/). |
+| `firmware/src/ui.cpp` | The meter screens, one per source. |
+| `firmware/src/sources.cpp` | The sources the display has a screen for, in order. |
+| `firmware/src/sources/` | One file per source with its `SourceInfo`, and its icon as an LVGL image, generated by `firmware/tools/make_logo.swift` from the press kits of [Antigravity](https://antigravity.google/press/) and [Anthropic](https://www.anthropic.com/press-kit). |
 | `firmware/src/reading.cpp` | Pace, colour and formatting rules, the same as the Mac app's. |
 | `firmware/src/ble.cpp` | The Bluetooth LE service the Mac writes to. |
 | `firmware/src/protocol.cpp` | Parses the Mac's messages. |
-| `firmware/src/main.cpp` | Takes messages, redraws, and keeps the clock and the status line current. |
-| `firmware/test/` | Tests for the parser, reading rules, brightness and orientation, run on this computer. |
+| `firmware/src/main.cpp` | Takes messages, redraws, switches screens, and keeps the clock and the status lines current. |
+| `firmware/test/` | Tests for the parser, reading rules, brightness, orientation and screen switching, run on this computer. |
 | `firmware/lib/esp_lcd_sh8601/` | Espressif's panel driver (Apache-2.0), copied from Waveshare's examples. |
 | `docs/protocol.md` | The Bluetooth message format the app and the display share. |
 
@@ -274,4 +330,5 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
   such as a `TimelineView`, leaves no menu bar item at all.
 
 Inspired by [Clawdmeter](https://github.com/HermannBjorgvin/Clawdmeter); no
-code is shared with it.
+code is shared with it. How to read Claude Code's usage (the keychain item
+and the endpoint) was learned from it.

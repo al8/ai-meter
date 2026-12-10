@@ -74,4 +74,8 @@ int32_t clockSecondsAt(const Clock& c, uint32_t nowMs);
 // "3:00 PM" on a 12-hour clock, "15:00" on a 24-hour one.
 void formatClock(int32_t secondsOfDay, bool twelveHour, char* out, size_t n);
 
+// The screen `delta` steps from `current` (-1 back, +1 on) among `count`,
+// wrapping around. A `current` out of range starts again at 0.
+int stepScreen(int current, int delta, int count);
+
 }  // namespace agy

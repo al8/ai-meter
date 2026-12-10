@@ -25,7 +25,7 @@ struct UsagePanel: View {
 
     private var header: some View {
         HStack {
-            Text("Antigravity usage").font(.headline)
+            Text("AI usage").font(.headline)
             Spacer()
             if store.isRefreshing {
                 ProgressView().controlSize(.small)
@@ -41,23 +41,44 @@ struct UsagePanel: View {
         }
     }
 
-    @ViewBuilder
     private func content(now: Date) -> some View {
-        if let report = store.report {
-            if let error = store.error {
-                Banner(text: "Couldn't refresh: \(error.summary)", systemImage: "exclamationmark.triangle.fill")
+        ForEach(store.sources) { source in
+            ProviderSection(source: source, now: now)
+        }
+    }
+}
+
+/// One provider: its name, when it was read, and its groups.
+struct ProviderSection: View {
+    let source: ProviderState
+    let now: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(source.provider.displayName).font(.subheadline.weight(.semibold))
+                Spacer()
+                if let fetched = source.report?.fetchedAt {
+                    (Text("Updated ") + Text(fetched, style: .relative) + Text(" ago"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
-            ForEach(report.groups) { group in
-                GroupCard(group: group, now: now)
+            if let report = source.report {
+                if let error = source.error {
+                    Banner(text: "Couldn't refresh: \(error.summary)", systemImage: "exclamationmark.triangle.fill")
+                }
+                ForEach(report.groups) { group in
+                    GroupCard(group: group, now: now)
+                }
+            } else if let error = source.error {
+                ErrorView(error: error)
+            } else {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Reading usage…").foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 60)
             }
-        } else if let error = store.error {
-            ErrorView(error: error)
-        } else {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Reading quota from agy…").foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 80)
         }
     }
 }

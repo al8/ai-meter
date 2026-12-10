@@ -4,8 +4,9 @@ import Observation
 
 /// The Bluetooth LE link to an AgyMeter display (docs/protocol.md). Finds the
 /// display by its service, connects, and writes each message handed to
-/// `send`. It keeps the newest message and writes it again whenever the link
-/// comes back, so a display that was out of range catches up.
+/// `send`. It keeps the newest message from each source and writes them
+/// again whenever the link comes back, so a display that was out of range
+/// catches up on every screen.
 @MainActor @Observable
 public final class DisplayLink: NSObject {
     public enum State: Equatable, Sendable {
@@ -33,7 +34,8 @@ public final class DisplayLink: NSObject {
     @ObservationIgnored private var central: CBCentralManager?
     @ObservationIgnored private var peripheral: CBPeripheral?
     @ObservationIgnored private var reading: CBCharacteristic?
-    @ObservationIgnored private var newest: Data?
+    /// The newest message per source ("" for the default, Antigravity).
+    @ObservationIgnored private var newest: [String: Data] = [:]
 
     /// The display connected to last, tried first next time.
     @ObservationIgnored private let rememberedKey = "displayIdentifier"
@@ -48,15 +50,21 @@ public final class DisplayLink: NSObject {
         central = CBCentralManager(delegate: self, queue: .main)
     }
 
-    /// Writes `data` now if connected, else as soon as the link is up.
-    public func send(_ data: Data) {
-        newest = data
-        write()
+    /// Writes `data` now if connected, else as soon as the link is up. A
+    /// newer message from the same `source` replaces one not yet written.
+    public func send(_ data: Data, source: String? = nil) {
+        let key = source ?? ""
+        newest[key] = data
+        write(key)
     }
 
-    private func write() {
-        guard let data = newest, let peripheral, let reading, peripheral.state == .connected else { return }
-        peripheral.writeValue(data, for: reading, type: .withResponse)
+    /// Writes the newest message of `source`, or of every source.
+    private func write(_ source: String? = nil) {
+        guard let peripheral, let reading, peripheral.state == .connected else { return }
+        let keys = source.map { [$0] } ?? newest.keys.sorted()
+        for key in keys {
+            if let data = newest[key] { peripheral.writeValue(data, for: reading, type: .withResponse) }
+        }
     }
 
     private func connect(_ p: CBPeripheral) {

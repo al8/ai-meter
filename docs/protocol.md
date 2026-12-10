@@ -1,6 +1,6 @@
 # AgyMeter Bluetooth protocol
 
-How the Mac app sends quota readings to the display. The Mac app is the
+How the Mac app sends usage readings to the display. The Mac app is the
 Bluetooth LE central; the display is the peripheral. Version 1.
 
 ## Finding the display
@@ -22,11 +22,18 @@ The Mac writes one complete JSON object to the reading characteristic per
 write, with a response. A write is at most 240 bytes; the display ignores
 anything longer, and anything that isn't a version 1 reading.
 
-The Mac sends a reading:
+Each message is for one source, and the display has a screen for each:
 
-- after each refresh of `agy usage`, about once a minute, whether it
-  succeeded or not
-- as soon as it connects, so a display that was out of range catches up
+| Source | `s` | The Mac sends |
+| --- | --- | --- |
+| Antigravity | left out | after each refresh of `agy usage`, about once a minute |
+| Claude Code | `"claude"` | after each refresh of Claude's usage, about every 3 minutes |
+
+It sends a message after each refresh, whether it succeeded or not, and
+again as soon as it connects: the newest of each source, one write each,
+so a display that was out of range catches up on every screen. The display
+keeps up to 4 writes that arrive before it has read them; past that it drops
+the oldest.
 
 ### A reading
 
@@ -39,13 +46,13 @@ The Mac sorts the keys; the display doesn't depend on their order.
 | Key | Meaning |
 | --- | --- |
 | `v` | Protocol version, `1`. |
-| `g` | The model groups, in the order `agy usage` lists them, at most 4. The Mac puts Gemini first; the display shows only the first group. |
-| `n` | Group name, as the Mac app shortens it (`Gemini`, `Claude/GPT`), at most 23 bytes of UTF-8. |
+| `s` | Optional. The source the message is for: `"claude"` for Claude Code. Left out for Antigravity, the display's first screen. The display ignores a message for a source it has no screen for. |
+| `g` | The groups, at most 4. For Antigravity, in the order `agy usage` lists them with Gemini first; Claude Code has one, `Plan`. The display shows only the first group of each source. |
+| `n` | Group name, as the Mac app shortens it (`Gemini`, `Claude/GPT`, `Plan`), at most 23 bytes of UTF-8. |
 | `b` | The group's limits, at most 2. |
 | `w` | The limit's window in minutes: `300` (5 hours) or `10080` (a week). The display tells the limits apart by this. |
 | `r` | Share left, in thousandths: `0` to `1000`. |
 | `t` | Whole minutes until the limit resets, as the Mac sends it; `-1` when the window hasn't started. |
-
 | `c` | Optional. The Mac's local time, in seconds since midnight: `0` to `86399`. |
 | `h` | Optional, sent with `c`. `12` for a 12-hour clock ("3:00 PM"), `24` for a 24-hour one ("15:00"); the Mac follows its own region settings. Anything but `12` means 24. |
 
@@ -53,9 +60,16 @@ The display counts `t` down from when the reading arrives, so its
 countdowns stay right between readings. A limit whose countdown reaches 0
 shows as full and not started until the next reading.
 
+A Claude Code reading:
+
+```json
+{"c":54000,"g":[{"b":[{"r":650,"t":30,"w":300},{"r":795,"t":5640,"w":10080}],"n":"Plan"}],"h":12,"s":"claude","v":1}
+```
+
 ### A failed refresh
 
-When `agy usage` fails, the Mac says so instead of resending old numbers:
+When a refresh fails (`agy usage`, or Claude's usage endpoint), the Mac says
+so instead of resending old numbers:
 
 ```json
 {"c":54000,"e":"agy usage timed out","h":12,"v":1}
@@ -64,10 +78,10 @@ When `agy usage` fails, the Mac says so instead of resending old numbers:
 | Key | Meaning |
 | --- | --- |
 | `e` | Why the refresh failed, at most 60 bytes, for the display's status line. |
-| `c`, `h` | Optional, the time as in a reading. |
+| `c`, `h`, `s` | Optional, as in a reading. |
 
-The display then shows `--` on both cards and the message in its status
-line.
+The display then shows `--` on both cards of that source's screen and the
+message in its status line.
 
 ### The time
 
@@ -78,8 +92,9 @@ display with older firmware ignores `c` and `h`.
 
 ## What the display shows about the link
 
-The status line is at the bottom of the screen: grey when all is well,
-amber when something's wrong.
+Each screen's status line is at the bottom: grey when all is well, amber
+when something's wrong. The link is shared; a failed refresh or a missing
+reading is that source's own.
 
 | State | Status line |
 | --- | --- |
@@ -87,4 +102,4 @@ amber when something's wrong.
 | Connected, reading received | `Updated 2m ago` |
 | Connected, last refresh failed | the `e` message |
 | Connection lost | `Mac disconnected` (the last reading stays, its countdowns running) |
-| No reading for over 5 minutes while connected | `No reading for 6m` |
+| No reading for over 5 minutes (Antigravity) or 10 minutes (Claude Code) while connected | `No reading for 6m` |

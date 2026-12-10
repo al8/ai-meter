@@ -9,8 +9,10 @@ let package = Package(
         .library(name: "AgyMeterCore", targets: ["AgyMeterCore"]),
     ],
     targets: [
-        // Reads Antigravity quota through `agy usage --json` and builds the
-        // messages for the display. No UI and no Bluetooth.
+        // Reads usage limits, one provider per AI company (Providers/:
+        // Antigravity through `agy usage --json`, Claude Code through its
+        // usage endpoint), and builds the messages for the display. No UI
+        // and no Bluetooth.
         .target(name: "AgyMeterCore"),
         // The Bluetooth LE link to the display (docs/protocol.md). Sends
         // bytes; AgyMeterCore's DevicePayload makes them.

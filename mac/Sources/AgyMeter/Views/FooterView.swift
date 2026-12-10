@@ -6,10 +6,6 @@ struct FooterView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let fetched = store.report?.fetchedAt {
-                (Text("Updated ") + Text(fetched, style: .relative) + Text(" ago"))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
             HStack {
                 // Login items need a bundled app; `swift run` has no bundle id.
                 if LoginItem.isAvailable {

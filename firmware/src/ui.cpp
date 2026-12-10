@@ -4,9 +4,7 @@
 #include <stdio.h>
 
 #include "board.h"
-
-
-extern "C" const lv_img_dsc_t antigravity_logo;  // antigravity_logo.c
+#include "sources.h"
 
 namespace {
 
@@ -38,10 +36,22 @@ struct Card {
   lv_color_t color;  // the bar's colour when nothing needs attention
 };
 
-lv_obj_t* clockLabel;
-Card fiveHourCard;
-Card weeklyCard;
-lv_obj_t* status;
+// One per source, in kSources order: the same layout, its own logo.
+struct Screen {
+  lv_obj_t* root;
+  lv_obj_t* clock;
+  Card fiveHour;
+  Card weekly;
+  lv_obj_t* status;
+};
+
+constexpr int kMaxScreens = 8;
+Screen screens[kMaxScreens];
+int screenCount = 0;
+int shown = -1;
+
+// How long a screen takes to slide in when - or + is pressed.
+constexpr uint32_t kSlideMs = 220;
 
 lv_obj_t* makeLabel(lv_obj_t* parent, const lv_font_t* font, lv_color_t color) {
   lv_obj_t* l = lv_label_create(parent);
@@ -180,44 +190,74 @@ void showCard(Card& c, const agy::Bucket* b) {
   lv_label_set_text(c.resets, text);
 }
 
+Screen makeScreen(const SourceInfo& source) {
+  Screen s;
+  s.root = lv_obj_create(nullptr);
+  lv_obj_set_style_bg_color(s.root, kBackground, 0);
+  lv_obj_set_style_bg_opa(s.root, LV_OPA_COVER, 0);
+  lv_obj_clear_flag(s.root, LV_OBJ_FLAG_SCROLLABLE);
+
+  lv_obj_t* header = makeRow(s.root, 18);
+  lv_obj_align(header, LV_ALIGN_TOP_MID, 0, 22);
+  lv_img_set_src(lv_img_create(header), source.logo);
+  s.clock = makeLabel(header, &lv_font_montserrat_48, kText);
+
+  s.fiveHour = makeCard(s.root, 96, "5-hour", kBlue);
+  s.weekly = makeCard(s.root, 96 + kCardHeight + 14, "Weekly", kGreen);
+
+  s.status = makeLabel(s.root, &lv_font_montserrat_20, kSecondary);
+  lv_obj_align(s.status, LV_ALIGN_BOTTOM_MID, 0, -24);
+  return s;
+}
+
+bool valid(int screen) { return screen >= 0 && screen < screenCount; }
+
 }  // namespace
 
 void ui_begin() {
-  lv_obj_t* screen = lv_scr_act();
-  lv_obj_set_style_bg_color(screen, kBackground, 0);
-  lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
-  lv_obj_clear_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
-
-  lv_obj_t* header = makeRow(screen, 18);
-  lv_obj_align(header, LV_ALIGN_TOP_MID, 0, 22);
-  lv_img_set_src(lv_img_create(header), &antigravity_logo);
-  clockLabel = makeLabel(header, &lv_font_montserrat_48, kText);
-
-  fiveHourCard = makeCard(screen, 96, "5-hour", kBlue);
-  weeklyCard = makeCard(screen, 96 + kCardHeight + 14, "Weekly", kGreen);
-
-  status = makeLabel(screen, &lv_font_montserrat_20, kSecondary);
-  lv_obj_align(status, LV_ALIGN_BOTTOM_MID, 0, -24);
-  lv_label_set_text(status, "");
+  screenCount = kSourceCount < kMaxScreens ? kSourceCount : kMaxScreens;
+  for (int i = 0; i < screenCount; i++) screens[i] = makeScreen(*kSources[i]);
 }
 
-void ui_show(const agy::Reading& reading, uint32_t nowMs) {
+void ui_show(int screen, const agy::Reading& reading, uint32_t nowMs) {
+  if (!valid(screen)) return;
+  Screen& s = screens[screen];
   if (!reading.ok || reading.groupCount == 0) {
-    showCard(fiveHourCard, nullptr);
-    showCard(weeklyCard, nullptr);
+    showCard(s.fiveHour, nullptr);
+    showCard(s.weekly, nullptr);
     return;
   }
   // Only the first group: the Mac puts the menu bar's group (Gemini) there.
   uint32_t elapsed = nowMs - reading.receivedAtMs;
   agy::Bucket fiveHour = agy::current(reading.groups[0].fiveHour, elapsed);
   agy::Bucket weekly = agy::current(reading.groups[0].weekly, elapsed);
-  showCard(fiveHourCard, &fiveHour);
-  showCard(weeklyCard, &weekly);
+  showCard(s.fiveHour, &fiveHour);
+  showCard(s.weekly, &weekly);
 }
 
-void ui_set_clock(const char* text) { lv_label_set_text(clockLabel, text); }
+void ui_set_clock(const char* text) {
+  for (int i = 0; i < screenCount; i++) lv_label_set_text(screens[i].clock, text);
+}
 
-void ui_set_status(const char* text, bool problem) {
-  lv_label_set_text(status, text ? text : "");
-  lv_obj_set_style_text_color(status, problem ? kAmber : kSecondary, 0);
+void ui_set_status(int screen, const char* text, bool problem) {
+  if (!valid(screen)) return;
+  lv_label_set_text(screens[screen].status, text ? text : "");
+  lv_obj_set_style_text_color(screens[screen].status, problem ? kAmber : kSecondary, 0);
+}
+
+void ui_show_screen(int screen, int direction) {
+  if (!valid(screen) || screen == shown) return;
+  if (shown < 0) {
+    // The first time: replace LVGL's empty default screen, and free it.
+    lv_obj_t* blank = lv_scr_act();
+    lv_scr_load(screens[screen].root);
+    if (blank) lv_obj_del(blank);
+  } else if (direction == 0) {
+    lv_scr_load(screens[screen].root);
+  } else {
+    // + brings the next screen in from the right, - the previous from the left.
+    lv_scr_load_anim(screens[screen].root, direction > 0 ? LV_SCR_LOAD_ANIM_MOVE_LEFT : LV_SCR_LOAD_ANIM_MOVE_RIGHT,
+                     kSlideMs, 0, false);
+  }
+  shown = screen;
 }

@@ -16,11 +16,15 @@ constexpr const char* kReadingUuid = "6a7c0002-5b1e-4d2a-9c3f-a6e1d0b4c701";
 
 std::atomic<bool> connected{false};
 
-// The newest message, handed from the Bluetooth task to loop().
+// Messages handed from the Bluetooth task to loop(), oldest first. The Mac
+// may write one per source back to back (when it reconnects, say), so
+// there's room for a few; when full, the oldest is dropped.
+constexpr int kInboxSlots = 4;
 portMUX_TYPE inboxLock = portMUX_INITIALIZER_UNLOCKED;
-char inbox[agy::kMaxMessageBytes];
-size_t inboxLength = 0;
-bool inboxFull = false;
+char inbox[kInboxSlots][agy::kMaxMessageBytes];
+size_t inboxLength[kInboxSlots];
+int inboxFirst = 0;  // the oldest message
+int inboxCount = 0;
 
 class ServerCallbacks : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer*, NimBLEConnInfo& info) override {
@@ -43,9 +47,14 @@ class ReadingCallbacks : public NimBLECharacteristicCallbacks {
       return;
     }
     portENTER_CRITICAL(&inboxLock);
-    memcpy(inbox, value.data(), value.length());
-    inboxLength = value.length();
-    inboxFull = true;
+    if (inboxCount == kInboxSlots) {
+      inboxFirst = (inboxFirst + 1) % kInboxSlots;
+      inboxCount--;
+    }
+    int slot = (inboxFirst + inboxCount) % kInboxSlots;
+    memcpy(inbox[slot], value.data(), value.length());
+    inboxLength[slot] = value.length();
+    inboxCount++;
     portEXIT_CRITICAL(&inboxLock);
   }
 };
@@ -79,11 +88,16 @@ bool ble_connected() { return connected; }
 bool ble_take_message(char* out, size_t size, size_t* length) {
   bool taken = false;
   portENTER_CRITICAL(&inboxLock);
-  if (inboxFull && inboxLength <= size) {
-    memcpy(out, inbox, inboxLength);
-    *length = inboxLength;
-    inboxFull = false;
-    taken = true;
+  if (inboxCount > 0) {
+    size_t n = inboxLength[inboxFirst];
+    if (n <= size) {
+      memcpy(out, inbox[inboxFirst], n);
+      *length = n;
+      taken = true;
+    }
+    // One too long for `out` is dropped rather than blocking the rest.
+    inboxFirst = (inboxFirst + 1) % kInboxSlots;
+    inboxCount--;
   }
   portEXIT_CRITICAL(&inboxLock);
   return taken;

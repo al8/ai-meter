@@ -3,8 +3,11 @@
 //
 //   swift firmware/tools/make_logo.swift <in.png> <height> <name> > firmware/src/<name>.c
 //
-// The logo is Google's Antigravity full-colour icon from
-// https://antigravity.google/press/ (antigravity-icon__full-color.png).
+// The logos:
+// - antigravity_logo: Google's Antigravity full-colour icon from
+//   https://antigravity.google/press/ (antigravity-icon__full-color.png).
+// - claude_logo: Anthropic's "Claude Spark - Clay" from the press kit at
+//   https://www.anthropic.com/press-kit (Claude logos/3 Claude Spark/PNG).
 
 import CoreGraphics
 import Foundation
