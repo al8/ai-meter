@@ -68,4 +68,21 @@ void formatPercent(float fraction, char* out, size_t n) {
   snprintf(out, n, "%d%%", static_cast<int>(fraction * 100 + 1e-4f));
 }
 
+int32_t clockSecondsAt(const Clock& c, uint32_t now) {
+  if (c.secondsOfDay < 0) return -1;
+  uint32_t elapsed = (now - c.setAtMs) / 1000;
+  return static_cast<int32_t>((c.secondsOfDay + elapsed) % 86400);
+}
+
+void formatClock(int32_t secondsOfDay, bool twelveHour, char* out, size_t n) {
+  int hour = (secondsOfDay / 3600) % 24;
+  int minute = (secondsOfDay / 60) % 60;
+  if (twelveHour) {
+    int h = hour % 12 == 0 ? 12 : hour % 12;
+    snprintf(out, n, "%d:%02d %s", h, minute, hour < 12 ? "AM" : "PM");
+  } else {
+    snprintf(out, n, "%02d:%02d", hour, minute);
+  }
+}
+
 }  // namespace agy

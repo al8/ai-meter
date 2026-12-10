@@ -27,6 +27,25 @@ import Testing
             #"{"g":[{"b":[{"r":912,"t":192,"w":300},{"r":951,"t":4800,"w":10080}],"n":"Gemini"},{"b":[{"r":1000,"t":-1,"w":300},{"r":1000,"t":-1,"w":10080}],"n":"Claude/GPT"}],"v":1}"#)
     }
 
+    @Test func clockFieldsAreAddedWhenGiven() {
+        let report = UsageReport(groups: [
+            QuotaGroup(name: "Gemini Models", models: [], buckets: [bucket(.fiveHour, 0.5, resetIn: 60)]),
+        ], fetchedAt: now)
+        let clock = DeviceClock(secondsSinceMidnight: 15 * 3600, hourCycle: 12)
+        #expect(json(DevicePayload.reading(report, at: now, clock: clock)) ==
+            #"{"c":54000,"g":[{"b":[{"r":500,"t":60,"w":300}],"n":"Gemini"}],"h":12,"v":1}"#)
+        #expect(json(DevicePayload.failure("agy usage timed out", clock: clock)) ==
+            #"{"c":54000,"e":"agy usage timed out","h":12,"v":1}"#)
+    }
+
+    @Test func clockFollowsTimeZoneAndLocale() {
+        // 20:00 UTC is 15:00 in New York (EST) and 21:00 in Berlin (CET).
+        let ny = DeviceClock.at(now, timeZone: TimeZone(identifier: "America/New_York")!, locale: Locale(identifier: "en_US"))
+        #expect(ny == DeviceClock(secondsSinceMidnight: 15 * 3600, hourCycle: 12))
+        let berlin = DeviceClock.at(now, timeZone: TimeZone(identifier: "Europe/Berlin")!, locale: Locale(identifier: "de_DE"))
+        #expect(berlin == DeviceClock(secondsSinceMidnight: 21 * 3600, hourCycle: 24))
+    }
+
     @Test func liveFixtureFitsOneWrite() throws {
         let url = try #require(Bundle.module.url(forResource: "usage-live", withExtension: "json", subdirectory: "Fixtures"))
         let report = try UsageParser.parse(Data(contentsOf: url))

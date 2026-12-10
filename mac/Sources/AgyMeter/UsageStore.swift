@@ -63,10 +63,10 @@ final class UsageStore {
             let fresh = try await cli.fetchUsage()
             report = fresh
             error = nil
-            display?.send(DevicePayload.reading(Self.mainGroupFirst(fresh), at: Date()))
+            display?.send(DevicePayload.reading(Self.mainGroupFirst(fresh), at: Date(), clock: .at(Date())))
         } catch {
             self.error = error
-            display?.send(DevicePayload.failure(error.summary))
+            display?.send(DevicePayload.failure(error.summary, clock: .at(Date())))
         }
     }
 

@@ -25,7 +25,8 @@ Message parse(const std::string& json, Reading& r, char* error = nullptr, size_t
     error = scratch;
     errorSize = sizeof scratch;
   }
-  return parseMessage(json.data(), json.size(), r, error, errorSize);
+  Clock clock;
+  return parseMessage(json.data(), json.size(), r, error, errorSize, clock);
 }
 
 }  // namespace
@@ -154,6 +155,52 @@ void test_orientation_settles_before_turning() {
   TEST_ASSERT_EQUAL(int(Orientation::UpsideDown), int(t.current()));
 }
 
+void test_clock_from_messages() {
+  Reading r;
+  char error[64];
+  Clock clock;
+  std::string reading = R"({"c":54000,"g":[{"n":"G","b":[]}],"h":12,"v":1})";
+  TEST_ASSERT_EQUAL(int(Message::Reading),
+                    int(parseMessage(reading.data(), reading.size(), r, error, sizeof error, clock)));
+  TEST_ASSERT_EQUAL(54000, clock.secondsOfDay);
+  TEST_ASSERT_TRUE(clock.twelveHour);
+
+  Clock fromFailure;
+  std::string failure = R"({"c":3600,"e":"timed out","v":1})";
+  parseMessage(failure.data(), failure.size(), r, error, sizeof error, fromFailure);
+  TEST_ASSERT_EQUAL(3600, fromFailure.secondsOfDay);
+  TEST_ASSERT_FALSE(fromFailure.twelveHour);  // no "h": 24-hour
+
+  // An invalid message, or one without "c", leaves the clock alone.
+  Clock untouched;
+  std::string invalid = R"({"c":100,"v":2})";
+  parseMessage(invalid.data(), invalid.size(), r, error, sizeof error, untouched);
+  TEST_ASSERT_EQUAL(-1, untouched.secondsOfDay);
+  parse(kExample, r);
+  TEST_ASSERT_EQUAL(-1, untouched.secondsOfDay);
+}
+
+void test_clock_counts_on_and_formats() {
+  Clock c;
+  TEST_ASSERT_EQUAL(-1, clockSecondsAt(c, 5000));  // not set yet
+  c.secondsOfDay = 23 * 3600 + 59 * 60 + 30;  // 23:59:30
+  c.setAtMs = 1000;
+  TEST_ASSERT_EQUAL(23 * 3600 + 59 * 60 + 40, clockSecondsAt(c, 11000));
+  TEST_ASSERT_EQUAL(10, clockSecondsAt(c, 1000 + 40000));  // past midnight: 00:00:10
+
+  char s[16];
+  formatClock(15 * 3600, true, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("3:00 PM", s);
+  formatClock(0, true, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("12:00 AM", s);
+  formatClock(12 * 3600 + 5 * 60, true, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("12:05 PM", s);
+  formatClock(15 * 3600 + 7 * 60, false, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("15:07", s);
+  formatClock(9 * 3600, false, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("09:00", s);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parses_the_protocol_example);
@@ -167,5 +214,7 @@ int main() {
   RUN_TEST(test_brightness_steps_and_wraps);
   RUN_TEST(test_orientation_from_gravity);
   RUN_TEST(test_orientation_settles_before_turning);
+  RUN_TEST(test_clock_from_messages);
+  RUN_TEST(test_clock_counts_on_and_formats);
   return UNITY_END();
 }

@@ -24,6 +24,8 @@ char failure[64] = "";     // why the Mac's last refresh failed, or ""
 bool everConnected = false;
 bool everHeard = false;    // a message has arrived since boot
 uint32_t lastMessageMs = 0;
+agy::Clock clock;          // the time of day, as the Mac last sent it
+char clockText[16] = "";
 
 uint32_t lastRedrawMs = 0;
 uint32_t lastTiltCheckMs = 0;
@@ -46,7 +48,14 @@ void takeMessages(uint32_t now) {
 
   agy::Reading next;
   char error[sizeof failure];
-  switch (agy::parseMessage(message, length, next, error, sizeof error)) {
+  agy::Clock incoming;
+  agy::Message kind = agy::parseMessage(message, length, next, error, sizeof error, incoming);
+  // Take the time only from a message that carried one.
+  if (kind != agy::Message::Invalid && incoming.secondsOfDay >= 0) {
+    clock = incoming;
+    clock.setAtMs = now;
+  }
+  switch (kind) {
     case agy::Message::Reading:
       reading = next;
       reading.receivedAtMs = now;
@@ -74,9 +83,22 @@ void minutesText(uint32_t ms, const char* prefix, const char* suffix, char* out,
   snprintf(out, n, "%s%s%s", prefix, d, suffix);
 }
 
-// The bottom line: the state of the link to the Mac (docs/protocol.md).
+// The header's time, counted on from the last one the Mac sent.
+void updateClock(uint32_t now) {
+  char next[sizeof clockText] = "";
+  int32_t seconds = agy::clockSecondsAt(clock, now);
+  if (seconds >= 0) agy::formatClock(seconds, clock.twelveHour, next, sizeof next);
+  if (strcmp(next, clockText) != 0) {
+    strcpy(clockText, next);
+    ui_set_clock(clockText);
+  }
+}
+
+// The footer: the state of the link to the Mac (docs/protocol.md), and
+// whether it is a problem.
 void updateStatus(uint32_t now) {
   char next[sizeof status];
+  bool problem = true;
   bool connected = ble_connected();
   everConnected |= connected;
 
@@ -89,14 +111,15 @@ void updateStatus(uint32_t now) {
   } else if (failure[0]) {
     snprintf(next, sizeof next, "%s", failure);
   } else {
-    uint32_t age = now - reading.receivedAtMs;
+    problem = false;
+    uint32_t age = now - lastMessageMs;
     if (age < 60000) snprintf(next, sizeof next, "Updated just now");
     else minutesText(age, "Updated ", " ago", next, sizeof next);
   }
 
   if (strcmp(next, status) != 0) {
     strcpy(status, next);
-    ui_set_status(status);
+    ui_set_status(status, problem);
   }
 }
 
@@ -157,6 +180,7 @@ void loop() {
   }
   if (now - lastStatusMs >= kStatusEveryMs) {
     updateStatus(now);
+    updateClock(now);
     lastStatusMs = now;
   }
   lv_timer_handler();

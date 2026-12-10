@@ -63,4 +63,18 @@ void formatDuration(int32_t minutes, char* out, size_t n);
 // Whole percent, rounded down: 0.995 -> "99%".
 void formatPercent(float fraction, char* out, size_t n);
 
+// The time of day, as the Mac last set it. The display has no clock of its
+// own that's set, so it counts on from there.
+struct Clock {
+  int32_t secondsOfDay = -1;  // at setAtMs; -1 until the Mac sends the time
+  bool twelveHour = false;
+  uint32_t setAtMs = 0;
+};
+
+// Seconds since midnight at `nowMs` (millis()), or -1 when not set.
+int32_t clockSecondsAt(const Clock& c, uint32_t nowMs);
+
+// "3:00 PM" on a 12-hour clock, "15:00" on a 24-hour one.
+void formatClock(int32_t secondsOfDay, bool twelveHour, char* out, size_t n);
+
 }  // namespace agy

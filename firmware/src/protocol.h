@@ -10,6 +10,9 @@ namespace agy {
 // The display ignores longer writes.
 constexpr size_t kMaxMessageBytes = 240;
 
+// Optional in either kind of message: `c` (seconds since local midnight)
+// and `h` (12 or 24) set `clock`'s time and format; its setAtMs is left to
+// the caller.
 enum class Message {
   Reading,  // `reading` is filled in (its receivedAtMs is left to the caller)
   Failure,  // `error` holds why the Mac's refresh failed
@@ -17,6 +20,6 @@ enum class Message {
 };
 
 Message parseMessage(const char* data, size_t length, Reading& reading, char* error,
-                     size_t errorSize);
+                     size_t errorSize, Clock& clock);
 
 }  // namespace agy

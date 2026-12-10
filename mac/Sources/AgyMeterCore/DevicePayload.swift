@@ -4,9 +4,11 @@ import Foundation
 /// docs/protocol.md:
 ///
 /// ```text
-/// {"g":[{"b":[{"r":912,"t":192,"w":300},…],"n":"Gemini"},…],"v":1}
-/// {"e":"agy usage timed out","v":1}
+/// {"c":54000,"g":[{"b":[{"r":912,"t":192,"w":300},…],"n":"Gemini"},…],"h":12,"v":1}
+/// {"c":54000,"e":"agy usage timed out","h":12,"v":1}
 /// ```
+///
+/// `c` and `h` set the display's clock; both are optional.
 public enum DevicePayload {
     public static let version = 1
     /// The display ignores longer writes.
@@ -19,7 +21,7 @@ public enum DevicePayload {
     /// A reading as it stands at `now`: limits whose reset has passed are
     /// sent full and not started. Groups past `maxGroups`, or that would push
     /// the write past `maxBytes`, are left off the end.
-    public static func reading(_ report: UsageReport, at now: Date) -> Data {
+    public static func reading(_ report: UsageReport, at now: Date, clock: DeviceClock? = nil) -> Data {
         var groups = report.groups.prefix(maxGroups).map { group in
             WireGroup(
                 n: truncated(group.shortName, toBytes: maxNameBytes),
@@ -27,15 +29,16 @@ public enum DevicePayload {
             )
         }
         while true {
-            let data = encode(WireReading(v: version, g: groups))
+            let data = encode(WireReading(v: version, g: groups, c: clock?.secondsSinceMidnight, h: clock?.hourCycle))
             if data.count <= maxBytes || groups.isEmpty { return data }
             groups.removeLast()
         }
     }
 
     /// A failed refresh: the display shows `?%` and this message.
-    public static func failure(_ message: String) -> Data {
-        encode(WireFailure(v: version, e: truncated(message, toBytes: maxErrorBytes)))
+    public static func failure(_ message: String, clock: DeviceClock? = nil) -> Data {
+        encode(WireFailure(v: version, e: truncated(message, toBytes: maxErrorBytes),
+                           c: clock?.secondsSinceMidnight, h: clock?.hourCycle))
     }
 
     static func wireBucket(_ b: Bucket, now: Date) -> WireBucket {
@@ -74,8 +77,36 @@ public enum DevicePayload {
         return (try? encoder.encode(value)) ?? Data()
     }
 
-    struct WireReading: Encodable { let v: Int; let g: [WireGroup] }
+    // Optional fields are left out when nil.
+    struct WireReading: Encodable { let v: Int; let g: [WireGroup]; let c: Int?; let h: Int? }
     struct WireGroup: Encodable { let n: String; let b: [WireBucket] }
     struct WireBucket: Encodable, Equatable { let w: Int; let r: Int; let t: Int }
-    struct WireFailure: Encodable { let v: Int; let e: String }
+    struct WireFailure: Encodable { let v: Int; let e: String; let c: Int?; let h: Int? }
+}
+
+/// The local time for the display's clock: seconds since midnight, and
+/// whether the user reads the time on a 12- or 24-hour clock.
+public struct DeviceClock: Equatable, Sendable {
+    public let secondsSinceMidnight: Int
+    /// 12 or 24.
+    public let hourCycle: Int
+
+    public init(secondsSinceMidnight: Int, hourCycle: Int) {
+        self.secondsSinceMidnight = secondsSinceMidnight
+        self.hourCycle = hourCycle
+    }
+
+    /// The clock at `date` in `timeZone`, on the hour cycle `locale` uses.
+    public static func at(_ date: Date, timeZone: TimeZone = .current, locale: Locale = .current) -> DeviceClock {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let c = calendar.dateComponents([.hour, .minute, .second], from: date)
+        // "j" is the locale's preferred hour format; an "a" (AM/PM) in it
+        // means a 12-hour clock.
+        let format = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale) ?? "H"
+        return DeviceClock(
+            secondsSinceMidnight: (c.hour ?? 0) * 3600 + (c.minute ?? 0) * 60 + (c.second ?? 0),
+            hourCycle: format.contains("a") ? 12 : 24
+        )
+    }
 }

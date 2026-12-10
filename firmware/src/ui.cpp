@@ -2,46 +2,45 @@
 
 #include <lvgl.h>
 #include <stdio.h>
-#include <string.h>
-
-#include <initializer_list>
 
 #include "board.h"
 
+
+extern "C" const lv_img_dsc_t antigravity_logo;  // antigravity_logo.c
+
 namespace {
 
-// Apple's dark-mode system colours, as the Mac app's panel uses.
+// Dark, with Apple's dark-mode system colours, as the Mac app's panel uses.
 const lv_color_t kBackground = lv_color_hex(0x000000);
-const lv_color_t kText = lv_color_hex(0xFFFFFF);
-const lv_color_t kSecondary = lv_color_hex(0x8E8E93);
+const lv_color_t kCard = lv_color_hex(0x1C1C1E);
 const lv_color_t kTrack = lv_color_hex(0x2C2C2E);
-const lv_color_t kGreen = lv_color_hex(0x30D158);
+const lv_color_t kPill = lv_color_hex(0x2C2C2E);
+const lv_color_t kText = lv_color_hex(0xFFFFFF);
+const lv_color_t kSecondary = lv_color_hex(0x98989F);
+const lv_color_t kBlue = lv_color_hex(0x0A84FF);   // the 5-hour bar
+const lv_color_t kGreen = lv_color_hex(0x30D158);  // the weekly bar
 const lv_color_t kAmber = lv_color_hex(0xFF9F0A);
 const lv_color_t kRed = lv_color_hex(0xFF453A);
 
-constexpr int kMargin = 32;
-constexpr int kContentWidth = LCD_WIDTH - 2 * kMargin;
-constexpr int kBarHeight = 14;
-constexpr int kOtherRows = 2;
+constexpr int kMargin = 24;
+constexpr int kCardWidth = LCD_WIDTH - 2 * kMargin;  // 432
+constexpr int kCardHeight = 146;
+constexpr int kCardPad = 24;
+constexpr int kBarWidth = kCardWidth - 2 * kCardPad;  // 384
+constexpr int kBarHeight = 18;
 
-struct BucketRow {
-  lv_obj_t* name;
-  lv_obj_t* value;
+struct Card {
+  lv_obj_t* box;
+  lv_obj_t* percent;
   lv_obj_t* bar;
   lv_obj_t* paceMark;
+  lv_obj_t* resets;
+  lv_color_t color;  // the bar's colour when nothing needs attention
 };
 
-struct OtherRow {
-  lv_obj_t* name;
-  lv_obj_t* value;
-};
-
-lv_obj_t* title;
-lv_obj_t* bigPercent;
-lv_obj_t* bigCaption;
-BucketRow rows[2];
-lv_obj_t* divider;
-OtherRow others[kOtherRows];
+lv_obj_t* clockLabel;
+Card fiveHourCard;
+Card weeklyCard;
 lv_obj_t* status;
 
 lv_obj_t* makeLabel(lv_obj_t* parent, const lv_font_t* font, lv_color_t color) {
@@ -52,78 +51,133 @@ lv_obj_t* makeLabel(lv_obj_t* parent, const lv_font_t* font, lv_color_t color) {
   return l;
 }
 
-lv_color_t colorFor(agy::Tint t) {
-  switch (t) {
+// A plain box with no theme styling, scrolling or clicks.
+lv_obj_t* makeBox(lv_obj_t* parent) {
+  lv_obj_t* o = lv_obj_create(parent);
+  lv_obj_remove_style_all(o);
+  lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_clear_flag(o, LV_OBJ_FLAG_CLICKABLE);
+  return o;
+}
+
+// A row of children, centred, for the header.
+lv_obj_t* makeRow(lv_obj_t* parent, int gap) {
+  lv_obj_t* row = makeBox(parent);
+  lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+  lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_column(row, gap, 0);
+  return row;
+}
+
+Card makeCard(lv_obj_t* screen, int y, const char* label, lv_color_t color) {
+  Card c;
+  c.color = color;
+  c.box = makeBox(screen);
+  lv_obj_set_size(c.box, kCardWidth, kCardHeight);
+  lv_obj_set_pos(c.box, kMargin, y);
+  lv_obj_set_style_bg_color(c.box, kCard, 0);
+  lv_obj_set_style_bg_opa(c.box, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(c.box, 28, 0);
+
+  c.percent = makeLabel(c.box, &lv_font_montserrat_48, kText);
+  lv_obj_set_pos(c.percent, kCardPad, 14);
+
+  // The window's name in a pill, top right.
+  lv_obj_t* pill = makeBox(c.box);
+  lv_obj_set_size(pill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+  lv_obj_set_style_bg_color(pill, kPill, 0);
+  lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_pad_hor(pill, 16, 0);
+  lv_obj_set_style_pad_ver(pill, 6, 0);
+  lv_obj_align(pill, LV_ALIGN_TOP_RIGHT, -20, 22);
+  lv_label_set_text(makeLabel(pill, &lv_font_montserrat_20, kText), label);
+
+  c.bar = lv_bar_create(c.box);
+  lv_obj_set_size(c.bar, kBarWidth, kBarHeight);
+  lv_obj_set_pos(c.bar, kCardPad, 82);
+  lv_bar_set_range(c.bar, 0, 1000);
+  lv_obj_set_style_bg_color(c.bar, kTrack, LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(c.bar, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_style_radius(c.bar, kBarHeight / 2, LV_PART_MAIN);
+  lv_obj_set_style_radius(c.bar, kBarHeight / 2, LV_PART_INDICATOR);
+  // A soft glow around the fill, in its own colour.
+  lv_obj_set_style_shadow_width(c.bar, 22, LV_PART_INDICATOR);
+  lv_obj_set_style_shadow_opa(c.bar, LV_OPA_60, LV_PART_INDICATOR);
+  lv_obj_set_style_anim_time(c.bar, 0, 0);
+  // The pace marker stands taller than the bar, so let it draw outside.
+  lv_obj_add_flag(c.bar, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+
+  c.paceMark = makeBox(c.bar);
+  lv_obj_set_size(c.paceMark, 3, kBarHeight + 10);
+  lv_obj_set_style_bg_color(c.paceMark, kText, 0);
+  lv_obj_set_style_bg_opa(c.paceMark, LV_OPA_80, 0);
+  lv_obj_set_style_radius(c.paceMark, 2, 0);
+
+  c.resets = makeLabel(c.box, &lv_font_montserrat_20, kSecondary);
+  lv_obj_set_pos(c.resets, kCardPad, 110);
+  return c;
+}
+
+lv_color_t barColor(const Card& c, const agy::Bucket& b, agy::Pace p) {
+  switch (agy::tint(b, p)) {
     case agy::Tint::Red: return kRed;
     case agy::Tint::Amber: return kAmber;
-    default: return kGreen;
+    default: return c.color;
   }
 }
 
-BucketRow makeBucketRow(lv_obj_t* screen, int y) {
-  BucketRow r;
-  r.name = makeLabel(screen, &lv_font_montserrat_20, kSecondary);
-  lv_obj_set_pos(r.name, kMargin, y);
-  r.value = makeLabel(screen, &lv_font_montserrat_20, kText);
-  lv_obj_align(r.value, LV_ALIGN_TOP_RIGHT, -kMargin, y);
-
-  r.bar = lv_bar_create(screen);
-  lv_obj_set_size(r.bar, kContentWidth, kBarHeight);
-  lv_obj_set_pos(r.bar, kMargin, y + 34);
-  lv_bar_set_range(r.bar, 0, 1000);
-  lv_obj_set_style_bg_color(r.bar, kTrack, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(r.bar, LV_OPA_COVER, LV_PART_MAIN);
-  lv_obj_set_style_radius(r.bar, kBarHeight / 2, LV_PART_MAIN);
-  lv_obj_set_style_radius(r.bar, kBarHeight / 2, LV_PART_INDICATOR);
-  lv_obj_set_style_anim_time(r.bar, 0, 0);
-  // The pace marker stands taller than the bar, so let it draw outside.
-  lv_obj_add_flag(r.bar, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
-
-  r.paceMark = lv_obj_create(r.bar);
-  lv_obj_remove_style_all(r.paceMark);
-  lv_obj_set_size(r.paceMark, 4, kBarHeight + 12);
-  lv_obj_set_style_bg_color(r.paceMark, kText, 0);
-  lv_obj_set_style_bg_opa(r.paceMark, LV_OPA_80, 0);
-  lv_obj_set_style_radius(r.paceMark, 2, 0);
-  return r;
-}
-
-void showBucket(BucketRow& r, const char* name, const agy::Bucket& b) {
-  if (!b.present) {
-    for (lv_obj_t* o : {r.name, r.value, r.bar}) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+void showCard(Card& c, const agy::Bucket* b) {
+  if (!b || !b->present) {
+    lv_label_set_text(c.percent, "--");
+    lv_bar_set_value(c.bar, 0, LV_ANIM_OFF);
+    lv_obj_add_flag(c.paceMark, LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text(c.resets, "");
     return;
   }
-  for (lv_obj_t* o : {r.name, r.value, r.bar}) lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
 
-  agy::Pace p = agy::pace(b);
-  char pct[8], when[24], text[48];
-  agy::formatPercent(b.remaining, pct, sizeof pct);
-  if (p == agy::Pace::NotStarted) {
-    snprintf(text, sizeof text, "%s  ·  not started", pct);
-  } else if (b.resetMinutes >= 0) {
-    agy::formatDuration(b.resetMinutes, when, sizeof when);
-    snprintf(text, sizeof text, "%s  ·  resets %s", pct, when);
-  } else {
-    snprintf(text, sizeof text, "%s", pct);
-  }
-  lv_label_set_text(r.name, name);
-  lv_label_set_text(r.value, text);
-  lv_obj_align(r.value, LV_ALIGN_TOP_RIGHT, -kMargin, lv_obj_get_y(r.name));
+  agy::Pace p = agy::pace(*b);
+  char pct[8];
+  agy::formatPercent(b->remaining, pct, sizeof pct);
+  lv_label_set_text(c.percent, pct);
 
-  lv_bar_set_value(r.bar, static_cast<int32_t>(b.remaining * 1000), LV_ANIM_OFF);
-  lv_obj_set_style_bg_color(r.bar, colorFor(agy::tint(b, p)), LV_PART_INDICATOR);
+  lv_color_t color = barColor(c, *b, p);
+  lv_bar_set_value(c.bar, static_cast<int32_t>(b->remaining * 1000), LV_ANIM_OFF);
+  lv_obj_set_style_bg_color(c.bar, color, LV_PART_INDICATOR);
+  lv_obj_set_style_shadow_color(c.bar, color, LV_PART_INDICATOR);
 
   // Where the bar would be if quota went exactly as fast as time.
-  float elapsed = agy::elapsedFraction(b);
+  float elapsed = agy::elapsedFraction(*b);
   if (elapsed < 0) {
-    lv_obj_add_flag(r.paceMark, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(c.paceMark, LV_OBJ_FLAG_HIDDEN);
   } else {
-    lv_obj_clear_flag(r.paceMark, LV_OBJ_FLAG_HIDDEN);
-    int x = static_cast<int>((1 - elapsed) * kContentWidth) - 2;
+    lv_obj_clear_flag(c.paceMark, LV_OBJ_FLAG_HIDDEN);
+    int x = static_cast<int>((1 - elapsed) * kBarWidth) - 1;
     if (x < 0) x = 0;
-    if (x > kContentWidth - 4) x = kContentWidth - 4;
-    lv_obj_set_pos(r.paceMark, x, -6);
+    if (x > kBarWidth - 3) x = kBarWidth - 3;
+    lv_obj_set_pos(c.paceMark, x, -5);
   }
+
+  char when[24], text[48];
+  if (b->resetMinutes >= 0) agy::formatDuration(b->resetMinutes, when, sizeof when);
+  switch (p) {
+    case agy::Pace::NotStarted:
+      snprintf(text, sizeof text, "Not started");
+      break;
+    case agy::Pace::Exhausted:
+      snprintf(text, sizeof text, b->resetMinutes >= 0 ? "Used up  ·  resets in %s" : "Used up", when);
+      break;
+    case agy::Pace::Ahead:
+      snprintf(text, sizeof text, b->resetMinutes >= 0 ? "Ahead of pace  ·  resets in %s" : "Ahead of pace", when);
+      break;
+    case agy::Pace::OnPace:
+      snprintf(text, sizeof text, "Resets in %s", when);
+      break;
+    default:
+      text[0] = '\0';
+  }
+  lv_label_set_text(c.resets, text);
 }
 
 }  // namespace
@@ -134,97 +188,36 @@ void ui_begin() {
   lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
   lv_obj_clear_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
 
-  title = makeLabel(screen, &lv_font_montserrat_28, kSecondary);
-  lv_obj_set_pos(title, kMargin, 30);
+  lv_obj_t* header = makeRow(screen, 18);
+  lv_obj_align(header, LV_ALIGN_TOP_MID, 0, 22);
+  lv_img_set_src(lv_img_create(header), &antigravity_logo);
+  clockLabel = makeLabel(header, &lv_font_montserrat_48, kText);
 
-  bigPercent = makeLabel(screen, &lv_font_montserrat_48, kText);
-  lv_obj_set_pos(bigPercent, kMargin, 70);
-  bigCaption = makeLabel(screen, &lv_font_montserrat_20, kSecondary);
+  fiveHourCard = makeCard(screen, 96, "5-hour", kBlue);
+  weeklyCard = makeCard(screen, 96 + kCardHeight + 14, "Weekly", kGreen);
 
-  rows[0] = makeBucketRow(screen, 150);
-  rows[1] = makeBucketRow(screen, 230);
-
-  divider = lv_obj_create(screen);
-  lv_obj_remove_style_all(divider);
-  lv_obj_set_size(divider, kContentWidth, 1);
-  lv_obj_set_pos(divider, kMargin, 318);
-  lv_obj_set_style_bg_color(divider, kTrack, 0);
-  lv_obj_set_style_bg_opa(divider, LV_OPA_COVER, 0);
-
-  for (int i = 0; i < kOtherRows; i++) {
-    int y = 338 + i * 40;
-    others[i].name = makeLabel(screen, &lv_font_montserrat_20, kText);
-    lv_obj_set_pos(others[i].name, kMargin, y);
-    others[i].value = makeLabel(screen, &lv_font_montserrat_20, kSecondary);
-    lv_obj_align(others[i].value, LV_ALIGN_TOP_RIGHT, -kMargin, y);
-  }
-
-  status = makeLabel(screen, &lv_font_montserrat_16, kSecondary);
-  lv_obj_align(status, LV_ALIGN_BOTTOM_MID, 0, -28);
+  status = makeLabel(screen, &lv_font_montserrat_20, kSecondary);
+  lv_obj_align(status, LV_ALIGN_BOTTOM_MID, 0, -24);
+  lv_label_set_text(status, "");
 }
 
 void ui_show(const agy::Reading& reading, uint32_t nowMs) {
-  uint32_t elapsed = nowMs - reading.receivedAtMs;
-
   if (!reading.ok || reading.groupCount == 0) {
-    lv_label_set_text(title, "Antigravity");
-    lv_label_set_text(bigPercent, "?%");
-    lv_label_set_text(bigCaption, "");
-    agy::Bucket none;
-    showBucket(rows[0], "", none);
-    showBucket(rows[1], "", none);
-    lv_obj_add_flag(divider, LV_OBJ_FLAG_HIDDEN);
-    for (OtherRow& o : others) {
-      lv_label_set_text(o.name, "");
-      lv_label_set_text(o.value, "");
-    }
+    showCard(fiveHourCard, nullptr);
+    showCard(weeklyCard, nullptr);
     return;
   }
-
-  const agy::Group& main = reading.groups[0];
-  agy::Bucket fiveHour = agy::current(main.fiveHour, elapsed);
-  agy::Bucket weekly = agy::current(main.weekly, elapsed);
-
-  lv_label_set_text(title, main.name);
-  agy::Group now = main;
-  now.fiveHour = fiveHour;
-  now.weekly = weekly;
-  char pct[8];
-  const agy::Bucket* tight = agy::tightest(now);
-  agy::formatPercent(tight ? tight->remaining : 0, pct, sizeof pct);
-  lv_label_set_text(bigPercent, tight ? pct : "?%");
-  lv_label_set_text(bigCaption, "left");
-  lv_obj_align_to(bigCaption, bigPercent, LV_ALIGN_OUT_RIGHT_BOTTOM, 10, -8);
-
-  showBucket(rows[0], "5-hour", fiveHour);
-  showBucket(rows[1], "Weekly", weekly);
-
-  lv_obj_clear_flag(divider, LV_OBJ_FLAG_HIDDEN);
-  for (int i = 0; i < kOtherRows; i++) {
-    OtherRow& o = others[i];
-    int g = i + 1;
-    if (g >= reading.groupCount) {
-      lv_label_set_text(o.name, "");
-      lv_label_set_text(o.value, "");
-      continue;
-    }
-    agy::Group other = reading.groups[g];
-    other.fiveHour = agy::current(other.fiveHour, elapsed);
-    other.weekly = agy::current(other.weekly, elapsed);
-    const agy::Bucket* t = agy::tightest(other);
-    char value[32];
-    if (!t) {
-      snprintf(value, sizeof value, "?%%");
-    } else {
-      agy::formatPercent(t->remaining, pct, sizeof pct);
-      snprintf(value, sizeof value, "%s left", pct);
-    }
-    lv_label_set_text(o.name, other.name);
-    lv_label_set_text(o.value, value);
-    lv_obj_align(o.value, LV_ALIGN_TOP_RIGHT, -kMargin, lv_obj_get_y(o.name));
-    lv_obj_set_style_text_color(
-        o.value, t ? colorFor(agy::tint(*t, agy::pace(*t))) : kSecondary, 0);
-  }
+  // Only the first group: the Mac puts the menu bar's group (Gemini) there.
+  uint32_t elapsed = nowMs - reading.receivedAtMs;
+  agy::Bucket fiveHour = agy::current(reading.groups[0].fiveHour, elapsed);
+  agy::Bucket weekly = agy::current(reading.groups[0].weekly, elapsed);
+  showCard(fiveHourCard, &fiveHour);
+  showCard(weeklyCard, &weekly);
 }
 
-void ui_set_status(const char* text) { lv_label_set_text(status, text); }
+void ui_set_clock(const char* text) { lv_label_set_text(clockLabel, text); }
+
+void ui_set_status(const char* text, bool problem) {
+  lv_label_set_text(status, text ? text : "");
+  lv_obj_set_style_text_color(status, problem ? kAmber : kSecondary, 0);
+}
