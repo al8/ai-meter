@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 #include <string.h>
 
-namespace agy {
+namespace aimeter {
 
 namespace {
 
@@ -80,4 +80,4 @@ Message parseMessage(const char* data, size_t length, Reading& reading, char* er
   return Message::Reading;
 }
 
-}  // namespace agy
+}  // namespace aimeter

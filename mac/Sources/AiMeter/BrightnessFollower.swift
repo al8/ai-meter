@@ -1,5 +1,5 @@
-import AgyMeterBLE
-import AgyMeterCore
+import AiMeterBLE
+import AiMeterCore
 import CoreGraphics
 import Foundation
 

@@ -60,7 +60,7 @@ public struct ClaudeCodeProvider: UsageProvider {
         request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("AgyMeter/\(Self.version)", forHTTPHeaderField: "User-Agent")
+        request.setValue("AiMeter/\(Self.version)", forHTTPHeaderField: "User-Agent")
 
         let data: Data
         let response: URLResponse

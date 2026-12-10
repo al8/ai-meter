@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import AgyMeterCore
+@testable import AiMeterCore
 
 @Suite struct ClaudeCodeTests {
     private func data(_ s: String) -> Data { Data(s.utf8) }

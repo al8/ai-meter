@@ -153,15 +153,15 @@ Card makeCard(lv_obj_t* screen, int y, const char* label, const lv_img_dsc_t* lo
   return c;
 }
 
-lv_color_t barColor(const Card& c, const agy::Bucket& b, agy::Pace p) {
-  switch (agy::tint(b, p)) {
-    case agy::Tint::Red: return kRed;
-    case agy::Tint::Amber: return kAmber;
+lv_color_t barColor(const Card& c, const aimeter::Bucket& b, aimeter::Pace p) {
+  switch (aimeter::tint(b, p)) {
+    case aimeter::Tint::Red: return kRed;
+    case aimeter::Tint::Amber: return kAmber;
     default: return c.color;
   }
 }
 
-void showCard(Card& c, const agy::Bucket* b) {
+void showCard(Card& c, const aimeter::Bucket* b) {
   if (!b || !b->present) {
     lv_label_set_text(c.percent, "--");
     lv_bar_set_value(c.bar, 0, LV_ANIM_OFF);
@@ -170,9 +170,9 @@ void showCard(Card& c, const agy::Bucket* b) {
     return;
   }
 
-  agy::Pace p = agy::pace(*b);
+  aimeter::Pace p = aimeter::pace(*b);
   char pct[8];
-  agy::formatPercent(b->remaining, pct, sizeof pct);
+  aimeter::formatPercent(b->remaining, pct, sizeof pct);
   lv_label_set_text(c.percent, pct);
 
   lv_color_t color = barColor(c, *b, p);
@@ -181,7 +181,7 @@ void showCard(Card& c, const agy::Bucket* b) {
   lv_obj_set_style_shadow_color(c.bar, color, LV_PART_INDICATOR);
 
   // Where the bar would be if quota went exactly as fast as time.
-  float elapsed = agy::elapsedFraction(*b);
+  float elapsed = aimeter::elapsedFraction(*b);
   if (elapsed < 0) {
     lv_obj_add_flag(c.paceMark, LV_OBJ_FLAG_HIDDEN);
   } else {
@@ -193,18 +193,18 @@ void showCard(Card& c, const agy::Bucket* b) {
   }
 
   char when[24], text[48];
-  if (b->resetMinutes >= 0) agy::formatDuration(b->resetMinutes, when, sizeof when);
+  if (b->resetMinutes >= 0) aimeter::formatDuration(b->resetMinutes, when, sizeof when);
   switch (p) {
-    case agy::Pace::NotStarted:
+    case aimeter::Pace::NotStarted:
       snprintf(text, sizeof text, "Not started");
       break;
-    case agy::Pace::Exhausted:
+    case aimeter::Pace::Exhausted:
       snprintf(text, sizeof text, b->resetMinutes >= 0 ? "Used up  ·  resets in %s" : "Used up", when);
       break;
-    case agy::Pace::Ahead:
+    case aimeter::Pace::Ahead:
       snprintf(text, sizeof text, b->resetMinutes >= 0 ? "Ahead of pace  ·  resets in %s" : "Ahead of pace", when);
       break;
-    case agy::Pace::OnPace:
+    case aimeter::Pace::OnPace:
       snprintf(text, sizeof text, "Resets in %s", when);
       break;
     default:
@@ -284,7 +284,7 @@ void ui_begin() {
 
 int ui_screen_count() { return screenCount + 1; }
 
-void ui_show(int source, const agy::Reading& reading, uint32_t nowMs) {
+void ui_show(int source, const aimeter::Reading& reading, uint32_t nowMs) {
   if (!validSource(source)) return;
   Screen& s = screens[source];
   Card* onSummary = source < summary.cardCount ? &summary.cards[source] : nullptr;
@@ -296,8 +296,8 @@ void ui_show(int source, const agy::Reading& reading, uint32_t nowMs) {
   }
   // Only the first group: the Mac puts the menu bar's group (Gemini) there.
   uint32_t elapsed = nowMs - reading.receivedAtMs;
-  agy::Bucket fiveHour = agy::current(reading.groups[0].fiveHour, elapsed);
-  agy::Bucket weekly = agy::current(reading.groups[0].weekly, elapsed);
+  aimeter::Bucket fiveHour = aimeter::current(reading.groups[0].fiveHour, elapsed);
+  aimeter::Bucket weekly = aimeter::current(reading.groups[0].weekly, elapsed);
   showCard(s.fiveHour, &fiveHour);
   showCard(s.weekly, &weekly);
   if (onSummary) showCard(*onSummary, &fiveHour);

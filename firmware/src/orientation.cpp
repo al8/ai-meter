@@ -2,7 +2,7 @@
 
 #include <math.h>
 
-namespace agy {
+namespace aimeter {
 
 Orientation classifyOrientation(float x, float y, Orientation current) {
   float ax = fabsf(x), ay = fabsf(y);
@@ -31,4 +31,4 @@ bool OrientationTracker::update(float x, float y, uint32_t now) {
   return true;
 }
 
-}  // namespace agy
+}  // namespace aimeter

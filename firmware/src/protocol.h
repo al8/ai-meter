@@ -5,7 +5,7 @@
 
 #include "reading.h"
 
-namespace agy {
+namespace aimeter {
 
 // The display ignores longer writes.
 constexpr size_t kMaxMessageBytes = 240;
@@ -28,4 +28,4 @@ Message parseMessage(const char* data, size_t length, Reading& reading, char* er
                      size_t errorSize, Clock& clock, char* source, size_t sourceSize,
                      int* macBrightness = nullptr);
 
-}  // namespace agy
+}  // namespace aimeter

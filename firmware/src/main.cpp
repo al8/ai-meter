@@ -1,4 +1,4 @@
-// AgyMeter firmware: shows AI usage limits on the Waveshare
+// AiMeter firmware: shows AI usage limits on the Waveshare
 // ESP32-C6-Touch-AMOLED-2.16, a screen per source (sources.h). The Mac app
 // sends readings over Bluetooth LE (docs/protocol.md). A summary screen of
 // the 5-hour limits comes first (ui.h).
@@ -25,7 +25,7 @@ namespace {
 
 // What the display knows of one source.
 struct SourceState {
-  agy::Reading reading;  // the last reading; !ok until one arrives, or after a failure
+  aimeter::Reading reading;  // the last reading; !ok until one arrives, or after a failure
   char failure[64] = "";  // why the Mac's last refresh failed, or ""
   bool everHeard = false;  // a message has arrived since boot
   uint32_t lastMessageMs = 0;
@@ -40,13 +40,13 @@ int shownScreen = kSummaryScreen;  // as ui_show_screen numbers them
 char summaryStatus[80] = "";
 
 bool everConnected = false;
-agy::Clock clock;  // the time of day, as the Mac last sent it
+aimeter::Clock clock;  // the time of day, as the Mac last sent it
 char clockText[16] = "";
 
 uint32_t lastRedrawMs = 0;
 uint32_t lastTiltCheckMs = 0;
-agy::OrientationTracker orientation;
-agy::IdleTracker idle(0);  // the panel off a while after the Mac goes away
+aimeter::OrientationTracker orientation;
+aimeter::IdleTracker idle(0);  // the panel off a while after the Mac goes away
 uint32_t lastStatusMs = 0;
 
 // Countdowns move by the minute; 30 s keeps them within half a minute.
@@ -57,7 +57,7 @@ constexpr uint32_t kTiltCheckEveryMs = 100;
 
 // The screen shown, kept on the board like the brightness. ("screen" was
 // the key before the summary came first and moved every number on by one.)
-constexpr const char* kPrefsNamespace = "agymeter";
+constexpr const char* kPrefsNamespace = "aimeter";
 constexpr const char* kScreenKey = "view";
 
 int savedScreen() {
@@ -81,7 +81,7 @@ void saveScreen(int screen) {
 
 void minutesText(uint32_t ms, const char* prefix, const char* suffix, char* out, size_t n) {
   char d[16];
-  agy::formatDuration(ms / 60000, d, sizeof d);
+  aimeter::formatDuration(ms / 60000, d, sizeof d);
   snprintf(out, n, "%s%s%s", prefix, d, suffix);
 }
 
@@ -152,23 +152,23 @@ void updateStatuses(uint32_t now) {
 }
 
 void takeMessages(uint32_t now) {
-  char message[agy::kMaxMessageBytes];
+  char message[aimeter::kMaxMessageBytes];
   size_t length = 0;
   while (ble_take_message(message, sizeof message, &length)) {
-    agy::Reading next;
+    aimeter::Reading next;
     char error[sizeof sources[0].failure];
-    agy::Clock incoming;
-    char key[agy::kMaxSourceBytes];
+    aimeter::Clock incoming;
+    char key[aimeter::kMaxSourceBytes];
     int macBrightness = -1;
-    agy::Message kind = agy::parseMessage(message, length, next, error, sizeof error, incoming, key, sizeof key,
+    aimeter::Message kind = aimeter::parseMessage(message, length, next, error, sizeof error, incoming, key, sizeof key,
                                           &macBrightness);
-    if (kind == agy::Message::Invalid) {
-      Serial.printf("agymeter: ignored a message that isn't a v1 reading (%u bytes)\n", unsigned(length));
+    if (kind == aimeter::Message::Invalid) {
+      Serial.printf("aimeter: ignored a message that isn't a v1 reading (%u bytes)\n", unsigned(length));
       continue;
     }
-    if (kind == agy::Message::Brightness) {
+    if (kind == aimeter::Message::Brightness) {
       brightness_set_mac(macBrightness);
-      Serial.printf("agymeter: Mac screen brightness %d/1000\n", macBrightness);
+      Serial.printf("aimeter: Mac screen brightness %d/1000\n", macBrightness);
       continue;
     }
     // Take the time from any valid message that carried one.
@@ -178,19 +178,19 @@ void takeMessages(uint32_t now) {
     }
     int i = sourceIndexFor(key);
     if (i < 0 || i >= sourceCount) {
-      Serial.printf("agymeter: ignored a message for unknown source \"%s\"\n", key);
+      Serial.printf("aimeter: ignored a message for unknown source \"%s\"\n", key);
       continue;
     }
     SourceState& s = sources[i];
-    if (kind == agy::Message::Reading) {
+    if (kind == aimeter::Message::Reading) {
       s.reading = next;
       s.reading.receivedAtMs = now;
       s.failure[0] = '\0';
-      Serial.printf("agymeter: %s reading, %u groups\n", kSources[i]->name, s.reading.groupCount);
+      Serial.printf("aimeter: %s reading, %u groups\n", kSources[i]->name, s.reading.groupCount);
     } else {
       s.reading.ok = false;
       strncpy(s.failure, error, sizeof s.failure - 1);
-      Serial.printf("agymeter: %s refresh failed: %s\n", kSources[i]->name, s.failure);
+      Serial.printf("aimeter: %s refresh failed: %s\n", kSources[i]->name, s.failure);
     }
     s.everHeard = true;
     s.lastMessageMs = now;
@@ -203,8 +203,8 @@ void takeMessages(uint32_t now) {
 // The header's time, counted on from the last one the Mac sent.
 void updateClock(uint32_t now) {
   char next[sizeof clockText] = "";
-  int32_t seconds = agy::clockSecondsAt(clock, now);
-  if (seconds >= 0) agy::formatClock(seconds, clock.twelveHour, next, sizeof next);
+  int32_t seconds = aimeter::clockSecondsAt(clock, now);
+  if (seconds >= 0) aimeter::formatClock(seconds, clock.twelveHour, next, sizeof next);
   if (strcmp(next, clockText) != 0) {
     strcpy(clockText, next);
     ui_set_clock(clockText);
@@ -212,10 +212,10 @@ void updateClock(uint32_t now) {
 }
 
 void stepScreen(int delta) {
-  shownScreen = agy::stepScreen(shownScreen, delta, ui_screen_count());
+  shownScreen = aimeter::stepScreen(shownScreen, delta, ui_screen_count());
   ui_show_screen(shownScreen, delta);
   saveScreen(shownScreen);
-  Serial.printf("agymeter: showing %s\n", screenName(shownScreen));
+  Serial.printf("aimeter: showing %s\n", screenName(shownScreen));
 }
 
 }  // namespace
@@ -223,16 +223,16 @@ void stepScreen(int delta) {
 void setup() {
   Serial.begin(115200);
   delay(300);
-  Serial.println("agymeter: boot");
+  Serial.println("aimeter: boot");
 
   if (!display_begin()) {
-    Serial.println("agymeter: display failed to start");
+    Serial.println("aimeter: display failed to start");
     return;
   }
   brightness_begin();
   buttons_begin();
-  if (!imu_begin()) Serial.println("agymeter: motion sensor not found; the display stays upright");
-  Serial.printf("agymeter: display ok, free heap %u, largest block %u\n",
+  if (!imu_begin()) Serial.println("aimeter: motion sensor not found; the display stays upright");
+  Serial.printf("aimeter: display ok, free heap %u, largest block %u\n",
                 ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 
   sourceCount = kSourceCount < kMaxSources ? kSourceCount : kMaxSources;
@@ -242,12 +242,12 @@ void setup() {
   updateStatuses(now);
   shownScreen = savedScreen();
   ui_show_screen(shownScreen, 0);
-  Serial.printf("agymeter: %d screens, showing %s, free heap %u\n", ui_screen_count(),
+  Serial.printf("aimeter: %d screens, showing %s, free heap %u\n", ui_screen_count(),
                 screenName(shownScreen), ESP.getFreeHeap());
 
-  idle = agy::IdleTracker(millis());
+  idle = aimeter::IdleTracker(millis());
   ble_begin();
-  Serial.printf("agymeter: free heap after Bluetooth %u\n", ESP.getFreeHeap());
+  Serial.printf("aimeter: free heap after Bluetooth %u\n", ESP.getFreeHeap());
 }
 
 // Turns the panel off or on as the idle rule says.
@@ -256,7 +256,7 @@ void applyIdle(bool on) {
   if (on == wasOn) return;
   wasOn = on;
   display_set_on(on);
-  Serial.printf("agymeter: panel %s\n", on ? "on" : "off");
+  Serial.printf("aimeter: panel %s\n", on ? "on" : "off");
 }
 
 void loop() {
@@ -272,10 +272,10 @@ void loop() {
     case Button::Power: {
       int setting = brightness_step();
       char text[40];
-      if (setting == agy::kFollowMac) snprintf(text, sizeof text, "Brightness: follows Mac");
-      else snprintf(text, sizeof text, "Brightness %d of %d", setting + 1, agy::kBrightnessLevels);
+      if (setting == aimeter::kFollowMac) snprintf(text, sizeof text, "Brightness: follows Mac");
+      else snprintf(text, sizeof text, "Brightness %d of %d", setting + 1, aimeter::kBrightnessLevels);
       ui_flash(text);
-      Serial.printf("agymeter: %s\n", text);
+      Serial.printf("aimeter: %s\n", text);
       break;
     }
     case Button::Minus:
@@ -296,7 +296,7 @@ void loop() {
     float x, y, z;
     if (imu_read(x, y, z) && orientation.update(x, y, now)) {
       display_set_orientation(orientation.current());
-      Serial.printf("agymeter: orientation %d (x %.2f, y %.2f)\n", int(orientation.current()), x, y);
+      Serial.printf("aimeter: orientation %d (x %.2f, y %.2f)\n", int(orientation.current()), x, y);
     }
   }
   if (now - lastStatusMs >= kStatusEveryMs) {

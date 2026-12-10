@@ -64,11 +64,11 @@ constexpr uint32_t qspiCommand(uint8_t cmd) { return (0x02u << 24) | (uint32_t(c
 // panel turns the picture itself: MV swaps rows and columns, MX and MY
 // mirror them, and ML is kept in all four. The SH8601 driver says it can't
 // swap axes, but this board's panel (a CO5300) can when told directly.
-uint8_t memoryAccessFor(agy::Orientation o) {
+uint8_t memoryAccessFor(aimeter::Orientation o) {
   switch (o) {
-    case agy::Orientation::UpsideDown: return 0xF0;            // MV|MX|MY|ML
-    case agy::Orientation::ClockwiseTurn: return 0x50;         // MX|ML
-    case agy::Orientation::CounterclockwiseTurn: return 0x90;  // MY|ML
+    case aimeter::Orientation::UpsideDown: return 0xF0;            // MV|MX|MY|ML
+    case aimeter::Orientation::ClockwiseTurn: return 0x50;         // MX|ML
+    case aimeter::Orientation::CounterclockwiseTurn: return 0x90;  // MY|ML
     default: return 0x30;                                      // MV|ML
   }
 }
@@ -101,7 +101,7 @@ bool onColorSent(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, void
   do {                                                      \
     esp_err_t err_ = (expr);                                \
     if (err_ != ESP_OK) {                                   \
-      Serial.printf("agymeter: %s failed: %s\n", #expr,     \
+      Serial.printf("aimeter: %s failed: %s\n", #expr,     \
                     esp_err_to_name(err_));                 \
       return false;                                         \
     }                                                       \
@@ -111,7 +111,7 @@ bool onColorSent(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, void
 
 bool display_begin() {
   if (!power_begin()) {
-    Serial.println("agymeter: AXP2101 power chip not found");
+    Serial.println("aimeter: AXP2101 power chip not found");
     return false;
   }
 
@@ -160,7 +160,7 @@ bool display_begin() {
   auto* stripA = static_cast<lv_color_t*>(heap_caps_malloc(stripBytes, MALLOC_CAP_DMA));
   auto* stripB = static_cast<lv_color_t*>(heap_caps_malloc(stripBytes, MALLOC_CAP_DMA));
   if (!stripA || !stripB) {
-    Serial.println("agymeter: no memory for the draw buffers");
+    Serial.println("aimeter: no memory for the draw buffers");
     return false;
   }
   lv_disp_draw_buf_init(&drawBuffer, stripA, stripB, LCD_WIDTH * kBufferLines);
@@ -186,7 +186,7 @@ void display_set_on(bool on) {
   esp_lcd_panel_io_tx_param(panelIo, qspiCommand(0x51), &level, 1);
 }
 
-void display_set_orientation(agy::Orientation orientation) {
+void display_set_orientation(aimeter::Orientation orientation) {
   // Blank first, so the old picture never shows the wrong way round. A
   // parameter write waits for any pixels still in flight.
   uint8_t off = 0;

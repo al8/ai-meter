@@ -21,7 +21,7 @@ int ui_screen_count();
 // Redraws source `source`'s cards, on its screen and the summary, from
 // `reading` as it stands at `nowMs` (millis()): countdowns run on from when
 // it arrived.
-void ui_show(int source, const agy::Reading& reading, uint32_t nowMs);
+void ui_show(int source, const aimeter::Reading& reading, uint32_t nowMs);
 
 // The header's time on every screen, e.g. "3:00 PM"; "" until the Mac has
 // sent the time.

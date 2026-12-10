@@ -1,9 +1,9 @@
-import AgyMeterBLE
+import AiMeterBLE
 import AppKit
 import SwiftUI
 
 @main
-struct AgyMeterApp: App {
+struct AiMeterApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     // Plain stored properties, not @State: the SwiftUI macros ship only
     // with Xcode, and this builds with the Command Line Tools. The App value
@@ -42,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // so a debug run doesn't put an icon in the Dock either.
         NSApp.setActivationPolicy(.accessory)
 
-        // `AgyMeter --snapshot out.png`: render the panel with live data to
+        // `AiMeter --snapshot out.png`: render the panel with live data to
         // an image and quit. For screenshots, and for checking the layout
         // without opening the menu.
         let args = CommandLine.arguments

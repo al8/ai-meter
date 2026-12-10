@@ -1,6 +1,6 @@
 #include "idle.h"
 
-namespace agy {
+namespace aimeter {
 
 bool IdleTracker::update(bool connected, uint32_t nowMs) {
   if (connected) {
@@ -23,4 +23,4 @@ bool IdleTracker::press(uint32_t nowMs) {
   return wasOff;
 }
 
-}  // namespace agy
+}  // namespace aimeter

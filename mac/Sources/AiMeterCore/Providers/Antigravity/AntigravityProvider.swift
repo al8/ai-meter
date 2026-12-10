@@ -26,7 +26,7 @@ public struct AntigravityProvider: UsageProvider {
     static func hint(for error: AgyError) -> String {
         switch error {
         case .notInstalled:
-            "AgyMeter reads quota with the Antigravity CLI. Install Antigravity so that ~/.gemini/bin/agy exists, or set AGY_PATH."
+            "AiMeter reads quota with the Antigravity CLI. Install Antigravity so that ~/.gemini/bin/agy exists, or set AGY_PATH."
         case .unsuccessful:
             "Check that you're signed in: run `agy usage` in a terminal."
         default:

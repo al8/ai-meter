@@ -10,11 +10,11 @@
 #include "protocol.h"
 #include "reading.h"
 
-using namespace agy;
+using namespace aimeter;
 
 namespace {
 
-// The Mac app's encoder produces exactly this (mac/Tests/AgyMeterCoreTests/
+// The Mac app's encoder produces exactly this (mac/Tests/AiMeterCoreTests/
 // DevicePayloadTests.swift, encodesTheProtocolExample): keep them in step.
 const char* kExample =
     R"({"g":[{"b":[{"r":912,"t":192,"w":300},{"r":951,"t":4800,"w":10080}],"n":"Gemini"},)"

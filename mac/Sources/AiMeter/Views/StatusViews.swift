@@ -1,4 +1,4 @@
-import AgyMeterCore
+import AiMeterCore
 import SwiftUI
 
 /// A one-line warning over readings kept from an earlier refresh.

@@ -1,12 +1,12 @@
 // A quota reading as the device holds it, and the rules for showing it.
-// The same rules as the Mac app's AgyMeterCore (Usage.swift, Format.swift),
+// The same rules as the Mac app's AiMeterCore (Usage.swift, Format.swift),
 // so the two never disagree.
 #pragma once
 
 #include <stddef.h>
 #include <stdint.h>
 
-namespace agy {
+namespace aimeter {
 
 constexpr int kMaxGroups = 4;
 
@@ -78,4 +78,4 @@ void formatClock(int32_t secondsOfDay, bool twelveHour, char* out, size_t n);
 // wrapping around. A `current` out of range starts again at 0.
 int stepScreen(int current, int delta, int count);
 
-}  // namespace agy
+}  // namespace aimeter

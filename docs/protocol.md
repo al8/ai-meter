@@ -1,11 +1,11 @@
-# AgyMeter Bluetooth protocol
+# AiMeter Bluetooth protocol
 
 How the Mac app sends usage readings to the display. The Mac app is the
 Bluetooth LE central; the display is the peripheral. Version 1.
 
 ## Finding the display
 
-The display advertises with the name `AgyMeter` and this service:
+The display advertises with the name `AiMeter` and this service:
 
 | | UUID |
 | --- | --- |

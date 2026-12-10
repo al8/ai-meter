@@ -10,7 +10,7 @@
 
 namespace {
 
-constexpr const char* kDeviceName = "AgyMeter";
+constexpr const char* kDeviceName = "AiMeter";
 constexpr const char* kServiceUuid = "6a7c0001-5b1e-4d2a-9c3f-a6e1d0b4c701";
 constexpr const char* kReadingUuid = "6a7c0002-5b1e-4d2a-9c3f-a6e1d0b4c701";
 
@@ -21,7 +21,7 @@ std::atomic<bool> connected{false};
 // there's room for a few; when full, the oldest is dropped.
 constexpr int kInboxSlots = 4;
 portMUX_TYPE inboxLock = portMUX_INITIALIZER_UNLOCKED;
-char inbox[kInboxSlots][agy::kMaxMessageBytes];
+char inbox[kInboxSlots][aimeter::kMaxMessageBytes];
 size_t inboxLength[kInboxSlots];
 int inboxFirst = 0;  // the oldest message
 int inboxCount = 0;
@@ -29,21 +29,21 @@ int inboxCount = 0;
 class ServerCallbacks : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer*, NimBLEConnInfo& info) override {
     connected = true;
-    Serial.printf("agymeter: connected to %s\n", info.getAddress().toString().c_str());
+    Serial.printf("aimeter: connected to %s\n", info.getAddress().toString().c_str());
   }
   void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int reason) override {
     connected = false;
     // advertiseOnDisconnect (set in ble_begin) makes NimBLE advertise
     // again, so the Mac can find the display and reconnect.
-    Serial.printf("agymeter: disconnected (reason %d), advertising again\n", reason);
+    Serial.printf("aimeter: disconnected (reason %d), advertising again\n", reason);
   }
 };
 
 class ReadingCallbacks : public NimBLECharacteristicCallbacks {
   void onWrite(NimBLECharacteristic* characteristic, NimBLEConnInfo&) override {
     NimBLEAttValue value = characteristic->getValue();
-    if (value.length() == 0 || value.length() > agy::kMaxMessageBytes) {
-      Serial.printf("agymeter: ignored a %u-byte write\n", unsigned(value.length()));
+    if (value.length() == 0 || value.length() > aimeter::kMaxMessageBytes) {
+      Serial.printf("aimeter: ignored a %u-byte write\n", unsigned(value.length()));
       return;
     }
     portENTER_CRITICAL(&inboxLock);
@@ -72,7 +72,7 @@ void ble_begin() {
 
   NimBLEService* service = server->createService(kServiceUuid);
   NimBLECharacteristic* reading = service->createCharacteristic(
-      kReadingUuid, NIMBLE_PROPERTY::WRITE, agy::kMaxMessageBytes);
+      kReadingUuid, NIMBLE_PROPERTY::WRITE, aimeter::kMaxMessageBytes);
   reading->setCallbacks(new ReadingCallbacks());
 
   NimBLEAdvertising* advertising = NimBLEDevice::getAdvertising();
@@ -80,7 +80,7 @@ void ble_begin() {
   advertising->addServiceUUID(kServiceUuid);
   advertising->enableScanResponse(true);
   advertising->start();
-  Serial.println("agymeter: advertising");
+  Serial.println("aimeter: advertising");
 }
 
 bool ble_connected() { return connected; }

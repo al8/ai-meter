@@ -18,4 +18,4 @@ void display_set_on(bool on);
 
 // Turns the picture to suit how the board is held. The panel does the
 // rotating, so it costs no RAM; the screen is blanked while it redraws.
-void display_set_orientation(agy::Orientation orientation);
+void display_set_orientation(aimeter::Orientation orientation);

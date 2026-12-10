@@ -2,7 +2,7 @@ import CoreBluetooth
 import Foundation
 import Observation
 
-/// The Bluetooth LE link to an AgyMeter display (docs/protocol.md). Finds the
+/// The Bluetooth LE link to an AiMeter display (docs/protocol.md). Finds the
 /// display by its service, connects, and writes each message handed to
 /// `send`. It keeps the newest message in each slot (a source's readings,
 /// the screen brightness) and writes them
@@ -71,7 +71,7 @@ public final class DisplayLink: NSObject {
     private func connect(_ p: CBPeripheral) {
         peripheral = p
         p.delegate = self
-        state = .connecting(name: p.name ?? "AgyMeter")
+        state = .connecting(name: p.name ?? "AiMeter")
         // A pending connection doesn't time out: it completes when the
         // display is in range.
         central?.connect(p)
@@ -139,7 +139,7 @@ extension DisplayLink: @preconcurrency CBCentralManagerDelegate {
 extension DisplayLink: @preconcurrency CBPeripheralDelegate {
     public func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard let service = peripheral.services?.first(where: { $0.uuid == Self.serviceUUID }) else {
-            // Not an AgyMeter after all (a remembered id reused?): forget it.
+            // Not an AiMeter after all (a remembered id reused?): forget it.
             remembered = nil
             central?.cancelPeripheralConnection(peripheral)
             reset()
@@ -154,7 +154,7 @@ extension DisplayLink: @preconcurrency CBPeripheralDelegate {
     ) {
         guard let c = service.characteristics?.first(where: { $0.uuid == Self.readingUUID }) else { return }
         reading = c
-        state = .connected(name: peripheral.name ?? "AgyMeter")
+        state = .connected(name: peripheral.name ?? "AiMeter")
         write()
     }
 

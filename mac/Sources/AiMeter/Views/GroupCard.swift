@@ -1,4 +1,4 @@
-import AgyMeterCore
+import AiMeterCore
 import SwiftUI
 
 struct GroupCard: View {

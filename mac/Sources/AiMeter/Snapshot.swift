@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// `AgyMeter --snapshot out.png`: renders the panel with live data to an
+/// `AiMeter --snapshot out.png`: renders the panel with live data to an
 /// image. For screenshots, and for checking the layout without opening the
 /// menu. The renderer can't draw AppKit controls (buttons, checkboxes), so
 /// they come out as placeholders.

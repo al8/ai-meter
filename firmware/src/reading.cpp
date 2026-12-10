@@ -2,7 +2,7 @@
 
 #include <stdio.h>
 
-namespace agy {
+namespace aimeter {
 
 Bucket current(const Bucket& b, uint32_t elapsedMs) {
   Bucket c = b;
@@ -81,4 +81,4 @@ int stepScreen(int current, int delta, int count) {
   return ((current + delta) % count + count) % count;
 }
 
-}  // namespace agy
+}  // namespace aimeter

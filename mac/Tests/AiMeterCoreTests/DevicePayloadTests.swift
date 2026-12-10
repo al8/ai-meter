@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import AgyMeterCore
+@testable import AiMeterCore
 
 @Suite struct DevicePayloadTests {
     let now = UsageParser.parseDate("2026-12-09T20:00:00Z")!

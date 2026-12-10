@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>AgyMeter</string>
+    <string>AiMeter</string>
     <key>CFBundleDisplayName</key>
-    <string>AgyMeter</string>
+    <string>AiMeter</string>
     <key>CFBundleIdentifier</key>
-    <string>local.agymeter.AgyMeter</string>
+    <string>local.aimeter.AiMeter</string>
     <key>CFBundleExecutable</key>
-    <string>AgyMeter</string>
+    <string>AiMeter</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -23,7 +23,7 @@
     <true/>
     <!-- Shown when macOS asks to allow Bluetooth. -->
     <key>NSBluetoothAlwaysUsageDescription</key>
-    <string>AgyMeter sends your Antigravity quota to an AgyMeter desk display over Bluetooth.</string>
+    <string>AiMeter sends your AI usage limits to an AiMeter desk display over Bluetooth.</string>
     <key>NSHumanReadableCopyright</key>
     <string>Reads Antigravity quota with `agy usage`.</string>
 </dict>

@@ -6,7 +6,7 @@
 #include <math.h>
 #include <stdint.h>
 
-namespace agy {
+namespace aimeter {
 
 constexpr int kBrightnessLevels = 4;
 // Panel brightness for each level, out of 255. The brightest is 80% of the
@@ -53,13 +53,13 @@ constexpr uint8_t fadeBrightness(uint8_t from, uint8_t to, uint32_t elapsedMs) {
   return static_cast<uint8_t>(from + (int(to) - int(from)) * int(elapsedMs) / int(kBrightnessFadeMs));
 }
 
-}  // namespace agy
+}  // namespace aimeter
 
 // Applies the saved setting, or the default.
 void brightness_begin();
 
 // Steps to the next setting, applies it and saves it. Returns the new
-// setting: a level 0..3, or agy::kFollowMac.
+// setting: a level 0..3, or aimeter::kFollowMac.
 int brightness_step();
 
 // The Mac's screen brightness, 0..1000; used while following the Mac.

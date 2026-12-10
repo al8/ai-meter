@@ -1,4 +1,4 @@
-# AgyMeter
+# AiMeter
 
 A macOS menu bar meter for your AI usage limits, Google Antigravity's and
 Claude Code's, and a desk display that shows them.
@@ -37,7 +37,7 @@ link to the Mac.
   [Claude Code](#claude-code)).
 - Swift 6 (Xcode or the Command Line Tools) to build
 - For the desk display: the Waveshare board, PlatformIO to build and flash
-  its firmware, and Bluetooth allowed for AgyMeter (macOS asks the first
+  its firmware, and Bluetooth allowed for AiMeter (macOS asks the first
   time it runs)
 
 ## How it works
@@ -45,14 +45,14 @@ link to the Mac.
 ### Where the numbers come from
 
 Each source has its own provider in the Mac app
-(`mac/Sources/AgyMeterCore/Providers/`), all with the same interface, and
+(`mac/Sources/AiMeterCore/Providers/`), all with the same interface, and
 its own screen on the display. A source can be added later without changing
 the rest; see [Adding a source](#adding-a-source).
 
 #### Antigravity
 
-AgyMeter runs the Antigravity CLI's own quota command, `agy usage --json`,
-and reads its answer. AgyMeter only reads; it never changes anything in
+AiMeter runs the Antigravity CLI's own quota command, `agy usage --json`,
+and reads its answer. AiMeter only reads; it never changes anything in
 Antigravity, and it never handles your Google sign-in: `agy` does that
 itself. The answer lists model groups. Models in a group share their limits:
 
@@ -68,7 +68,7 @@ Claude and GPT models  Claude Opus 5.5, Claude Sonnet 5.5
 A limit with no reset time hasn't started its window: nothing has been used
 since it last refilled.
 
-AgyMeter doesn't call Antigravity's internal language server. Its API needs a
+AiMeter doesn't call Antigravity's internal language server. Its API needs a
 token the app passes privately, so outside tools get turned away.
 
 #### Claude Code
@@ -76,15 +76,15 @@ token the app passes privately, so outside tools get turned away.
 Your Claude plan's own limits, the ones Claude Code's `/usage` shows: the
 5-hour session and the weekly limit across models.
 
-1. AgyMeter reads the sign-in Claude Code keeps in your login keychain, the
+1. AiMeter reads the sign-in Claude Code keeps in your login keychain, the
    item "Claude Code-credentials", by running Apple's
    `security find-generic-password`. The keychain permission you give
-   belongs to `security`, so it lasts across rebuilds of AgyMeter.
+   belongs to `security`, so it lasts across rebuilds of AiMeter.
 2. With that token it asks Anthropic's usage endpoint,
    `GET https://api.anthropic.com/api/oauth/usage`, which answers with the
    percentage used and the reset time of each limit.
 
-AgyMeter only reads the token. It never refreshes it (Claude Code does that
+AiMeter only reads the token. It never refreshes it (Claude Code does that
 when you use it), and never stores it, logs it or sends it anywhere but
 api.anthropic.com. If Claude Code hasn't been used for a while, its token
 may have run out: the section and the display say "Claude Code sign-in
@@ -108,8 +108,8 @@ A run of `agy usage` takes about 3 seconds, so the regular poll brings a new
 reading about every 63 seconds. At worst the numbers are about a minute
 behind your usage; opening the panel catches them up. Claude's usage
 endpoint is rate limited and shared with Claude Code itself, so it's asked
-less often and never twice within 2 minutes. If it asks AgyMeter to wait,
-AgyMeter waits as long as it says.
+less often and never twice within 2 minutes. If it asks AiMeter to wait,
+AiMeter waits as long as it says.
 
 - **Refreshes never overlap.** A trigger that fires while a source's refresh
   is running is skipped for that source, not queued.
@@ -118,10 +118,10 @@ AgyMeter waits as long as it says.
   or any other trigger.
 
 To poll more or less often, change a provider's `pollInterval` (in
-`mac/Sources/AgyMeterCore/Providers/`) and rebuild. Each run is light, so 30
+`mac/Sources/AiMeterCore/Providers/`) and rebuild. Each run is light, so 30
 seconds would be fine.
 
-AgyMeter is a menu bar app, so it doesn't get your shell's `PATH`. It
+AiMeter is a menu bar app, so it doesn't get your shell's `PATH`. It
 looks for `agy` in this order: `$AGY_PATH`, `~/.gemini/bin/agy`,
 `/opt/homebrew/bin/agy`, `/usr/local/bin/agy`, then the inherited `PATH`.
 
@@ -245,7 +245,7 @@ and what the display shows about the link, are in
 ### Adding a source
 
 Another AI company takes, on the Mac, a folder in
-`mac/Sources/AgyMeterCore/Providers/` with a type conforming to
+`mac/Sources/AiMeterCore/Providers/` with a type conforming to
 `UsageProvider` (`UsageProvider.swift` says what it must give), and a line
 in `UsageStore.defaultProviders()`. On the display, it takes a file in
 `firmware/src/sources/` defining its `SourceInfo`, its icon (made with
@@ -261,18 +261,18 @@ The Mac app is a Swift package in `mac/`. Build and test from there:
 
 ```sh
 cd mac
-./scripts/build-app.sh            # builds mac/build/AgyMeter.app
+./scripts/build-app.sh            # builds mac/build/AiMeter.app
 ./scripts/build-app.sh --install  # also copies it to ~/Applications and opens it
 ./scripts/test.sh                 # runs the tests
 ```
 
-`swift run AgyMeter` (in `mac/`) also works for a quick debug run, without
+`swift run AiMeter` (in `mac/`) also works for a quick debug run, without
 Start at login.
 
 To render the panel with live data to an image, for a screenshot:
 
 ```sh
-build/AgyMeter.app/Contents/MacOS/AgyMeter --snapshot panel.png
+build/AiMeter.app/Contents/MacOS/AiMeter --snapshot panel.png
 ```
 
 The renderer can't draw buttons or checkboxes, so they show as placeholders
@@ -298,7 +298,7 @@ If `pio` isn't on your `PATH`, it's at `~/.platformio/penv/bin/pio`.
 
 #### Backing up and restoring the factory demo
 
-Flashing AgyMeter replaces Waveshare's factory demo, and Waveshare doesn't
+Flashing AiMeter replaces Waveshare's factory demo, and Waveshare doesn't
 publish an image of it. Back up the board's whole 16 MB flash before the first
 flash, and check the copy against the board:
 
@@ -324,11 +324,11 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | Path | What |
 | --- | --- |
 | `mac/` | The macOS menu bar app, a Swift package. |
-| `mac/Sources/AgyMeterCore/` | The usage model and pace math, and the display's messages (`DevicePayload`). No UI, no Bluetooth. |
-| `mac/Sources/AgyMeterCore/Providers/` | `UsageProvider`, the interface each source implements, and a folder per source: `Antigravity/` (runs `agy usage` and parses it) and `ClaudeCode/` (reads Claude Code's sign-in and asks the usage endpoint). |
-| `mac/Sources/AgyMeterBLE/` | `DisplayLink`: finds the display, keeps the connection, and writes messages to it. |
-| `mac/Sources/AgyMeter/` | The app: `UsageStore` (polling each provider, and sending each result to the display), `BrightnessFollower` (the built-in screen's brightness, for the display), `LoginItem`, `Snapshot`, and `Views/` with one file per view. |
-| `mac/Tests/AgyMeterCoreTests/` | Swift Testing tests, with a recorded `agy usage --json` answer. |
+| `mac/Sources/AiMeterCore/` | The usage model and pace math, and the display's messages (`DevicePayload`). No UI, no Bluetooth. |
+| `mac/Sources/AiMeterCore/Providers/` | `UsageProvider`, the interface each source implements, and a folder per source: `Antigravity/` (runs `agy usage` and parses it) and `ClaudeCode/` (reads Claude Code's sign-in and asks the usage endpoint). |
+| `mac/Sources/AiMeterBLE/` | `DisplayLink`: finds the display, keeps the connection, and writes messages to it. |
+| `mac/Sources/AiMeter/` | The app: `UsageStore` (polling each provider, and sending each result to the display), `BrightnessFollower` (the built-in screen's brightness, for the display), `LoginItem`, `Snapshot`, and `Views/` with one file per view. |
+| `mac/Tests/AiMeterCoreTests/` | Swift Testing tests, with a recorded `agy usage --json` answer. |
 | `mac/scripts/` | `build-app.sh` and `test.sh`. |
 | `mac/Resources/Info.plist` | The app bundle's Info.plist. |
 | `firmware/` | Firmware for the Waveshare ESP32-C6-Touch-AMOLED-2.16, a PlatformIO project. |

@@ -2,25 +2,25 @@
 import PackageDescription
 
 let package = Package(
-    name: "AgyMeter",
+    name: "AiMeter",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "AgyMeter", targets: ["AgyMeter"]),
-        .library(name: "AgyMeterCore", targets: ["AgyMeterCore"]),
+        .executable(name: "AiMeter", targets: ["AiMeter"]),
+        .library(name: "AiMeterCore", targets: ["AiMeterCore"]),
     ],
     targets: [
         // Reads usage limits, one provider per AI company (Providers/:
         // Antigravity through `agy usage --json`, Claude Code through its
         // usage endpoint), and builds the messages for the display. No UI
         // and no Bluetooth.
-        .target(name: "AgyMeterCore"),
+        .target(name: "AiMeterCore"),
         // The Bluetooth LE link to the display (docs/protocol.md). Sends
-        // bytes; AgyMeterCore's DevicePayload makes them.
-        .target(name: "AgyMeterBLE"),
-        .executableTarget(name: "AgyMeter", dependencies: ["AgyMeterCore", "AgyMeterBLE"]),
+        // bytes; AiMeterCore's DevicePayload makes them.
+        .target(name: "AiMeterBLE"),
+        .executableTarget(name: "AiMeter", dependencies: ["AiMeterCore", "AiMeterBLE"]),
         .testTarget(
-            name: "AgyMeterCoreTests",
-            dependencies: ["AgyMeterCore"],
+            name: "AiMeterCoreTests",
+            dependencies: ["AiMeterCore"],
             resources: [.copy("Fixtures")]
         ),
     ]

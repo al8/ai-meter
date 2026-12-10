@@ -1,4 +1,4 @@
-import AgyMeterBLE
+import AiMeterBLE
 import SwiftUI
 
 /// One line about the desk display: whether it's connected, and if not, why.
@@ -18,7 +18,7 @@ struct DisplayStatus: View {
         case .bluetoothOff: "Display: Bluetooth is off"
         case .unauthorized: "Display: allow Bluetooth in System Settings › Privacy & Security › Bluetooth"
         case .unsupported: "Display: this Mac has no Bluetooth LE"
-        case .searching: "Display: looking for an AgyMeter display…"
+        case .searching: "Display: looking for an AiMeter display…"
         case .connecting(let name): "Display: waiting for \(name)…"
         case .connected(let name): "Display: \(name) connected"
         }

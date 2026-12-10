@@ -1,6 +1,6 @@
 import AppKit
-import AgyMeterBLE
-import AgyMeterCore
+import AiMeterBLE
+import AiMeterCore
 import Observation
 
 /// One provider's latest reading, for the views.

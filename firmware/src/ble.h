@@ -3,7 +3,7 @@
 
 #include <stddef.h>
 
-// Starts advertising as "AgyMeter" with the reading service.
+// Starts advertising as "AiMeter" with the reading service.
 void ble_begin();
 
 bool ble_connected();

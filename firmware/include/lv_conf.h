@@ -1,4 +1,4 @@
-// LVGL 8.4 settings for AgyMeter. Anything not set here keeps LVGL's
+// LVGL 8.4 settings for AiMeter. Anything not set here keeps LVGL's
 // default (lv_conf_internal.h).
 #ifndef LV_CONF_H
 #define LV_CONF_H

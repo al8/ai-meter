@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 
-namespace agy {
+namespace aimeter {
 
 // The panel turns off this long after the Mac disconnects, or after start-up
 // if it never connects.
@@ -33,4 +33,4 @@ class IdleTracker {
   bool on_ = true;
 };
 
-}  // namespace agy
+}  // namespace aimeter

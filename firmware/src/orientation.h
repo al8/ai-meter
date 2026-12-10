@@ -8,7 +8,7 @@
 
 #include <stdint.h>
 
-namespace agy {
+namespace aimeter {
 
 enum class Orientation : uint8_t {
   Upright,          // +Y up: the start-up orientation
@@ -43,4 +43,4 @@ class OrientationTracker {
   uint32_t candidateSinceMs_ = 0;
 };
 
-}  // namespace agy
+}  // namespace aimeter
