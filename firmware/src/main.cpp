@@ -46,7 +46,7 @@ char clockText[16] = "";
 uint32_t lastRedrawMs = 0;
 uint32_t lastTiltCheckMs = 0;
 aimeter::OrientationTracker orientation;
-aimeter::IdleTracker idle(0);  // the panel off a while after the Mac goes away
+aimeter::IdleTracker idle(0);  // the panel off a while after messages stop
 uint32_t lastStatusMs = 0;
 
 // Countdowns move by the minute; 30 s keeps them within half a minute.
@@ -166,6 +166,7 @@ void takeMessages(uint32_t now) {
       Serial.printf("aimeter: ignored a message that isn't a v1 reading (%u bytes)\n", unsigned(length));
       continue;
     }
+    idle.message(now);
     if (kind == aimeter::Message::Brightness) {
       brightness_set_mac(macBrightness);
       Serial.printf("aimeter: Mac screen brightness %d/1000\n", macBrightness);
@@ -266,7 +267,7 @@ void loop() {
   Button pressed = buttons_poll(now);
   // A press while the panel is off only wakes it.
   if (pressed != Button::None && idle.press(now)) pressed = Button::None;
-  applyIdle(idle.update(ble_connected(), now));
+  applyIdle(idle.update(now));
 
   switch (pressed) {
     case Button::Power: {

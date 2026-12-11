@@ -124,6 +124,6 @@ or else the older reading's "Updated" line.
 | Connection lost | `Mac disconnected` (the last reading stays, its countdowns running) |
 | No reading for over 5 minutes (Antigravity) or 10 minutes (Claude Code) while connected | `No reading for 6m` |
 
-With no Mac connected for 2 minutes, after a disconnect or since start-up,
-the panel turns off until the Mac connects; a button lights it for 30
-seconds.
+With no messages for 2 minutes, after the last one or since start-up —
+whether or not Bluetooth is connected — the panel turns off until a message
+arrives; a button lights it for 30 seconds.

@@ -2,24 +2,30 @@
 
 namespace aimeter {
 
-bool IdleTracker::update(bool connected, uint32_t nowMs) {
-  if (connected) {
-    lastConnectedMs_ = nowMs;
-    on_ = true;
-    return on_;
-  }
-  bool recent = nowMs - lastConnectedMs_ < kOffAfterDisconnectMs;
+bool IdleTracker::update(uint32_t nowMs) {
   // Signed, so it survives millis() wrapping.
-  bool woken = woken_ && static_cast<int32_t>(wakeUntilMs_ - nowMs) > 0;
-  on_ = recent || woken;
+  if (on_ && static_cast<int32_t>(onUntilMs_ - nowMs) <= 0) {
+    on_ = false;
+  }
   return on_;
 }
 
-bool IdleTracker::press(uint32_t nowMs) {
-  bool wasOff = !on_;
-  wakeUntilMs_ = nowMs + kWakeForMs;
-  woken_ = true;
+void IdleTracker::keepOnUntil(uint32_t untilMs) {
+  if (!on_ || static_cast<int32_t>(untilMs - onUntilMs_) > 0) {
+    onUntilMs_ = untilMs;
+  }
   on_ = true;
+}
+
+void IdleTracker::message(uint32_t nowMs) {
+  update(nowMs);
+  keepOnUntil(nowMs + kOffAfterQuietMs);
+}
+
+bool IdleTracker::press(uint32_t nowMs) {
+  update(nowMs);
+  bool wasOff = !on_;
+  keepOnUntil(nowMs + kWakeForMs);
   return wasOff;
 }
 

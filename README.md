@@ -228,14 +228,14 @@ and what the display shows about the link, are in
   stays at its middle level. External monitors don't report their
   brightness, so with the lid closed the display keeps the last level it
   was sent.
-- The panel turns off 2 minutes after the Mac disconnects (the Mac asleep,
-  shut down, out of range, or the app quit), or 2 minutes after start-up if
-  the Mac never connects. It comes back on as soon as the Mac connects. While
-  it's off, any button lights it for 30 seconds, showing why ("Mac
-  disconnected"); that press does nothing else. Meanwhile the board keeps
-  advertising and taking readings, so it's up to date when it lights. While
-  the Mac is connected it stays on, even when a refresh fails, so the problem
-  shows.
+- The panel turns off 2 minutes after the last message from the Mac —
+  whether Bluetooth disconnected (the Mac asleep, shut down, out of range, or
+  the app quit) or stayed connected with nothing arriving — or 2 minutes
+  after start-up if no message arrives. It comes back on as soon as a message
+  arrives (a failed refresh counts, so errors still show). While it's off,
+  any button lights it for 30 seconds, showing the status; that press does
+  nothing else. Meanwhile the board keeps advertising and taking readings, so
+  it's up to date when it lights.
 - The picture turns to match how the display is held: upright, upside down
   or on either side. The motion sensor is read ten times a second, and the
   display turns once a clear tilt has held for 300 ms; lying flat, it keeps

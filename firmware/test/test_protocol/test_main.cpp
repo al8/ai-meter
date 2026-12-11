@@ -271,42 +271,55 @@ void test_screens_step_and_wrap() {
   TEST_ASSERT_EQUAL(0, stepScreen(0, +1, 1));
 }
 
-void test_panel_turns_off_after_the_mac_goes_away() {
-  // Never connected: on for two minutes after start-up, then off.
+void test_panel_turns_off_without_messages() {
+  // No message after start-up: on for two minutes, then off.
   IdleTracker idle(1000);
-  TEST_ASSERT_TRUE(idle.update(false, 1000 + kOffAfterDisconnectMs - 1));
-  TEST_ASSERT_FALSE(idle.update(false, 1000 + kOffAfterDisconnectMs));
+  TEST_ASSERT_TRUE(idle.update(1000 + kOffAfterQuietMs - 1));
+  TEST_ASSERT_FALSE(idle.update(1000 + kOffAfterQuietMs));
 
-  // Connecting turns it on; it stays on while connected.
+  // A message wakes the panel; steady messages keep it on.
   uint32_t t = 500000;
-  TEST_ASSERT_TRUE(idle.update(true, t));
-  TEST_ASSERT_TRUE(idle.update(true, t + 10 * kOffAfterDisconnectMs));
+  idle.message(t);
+  TEST_ASSERT_TRUE(idle.on());
+  TEST_ASSERT_TRUE(idle.update(t + kOffAfterQuietMs - 1));
+  t += 60000;
+  idle.message(t);
+  TEST_ASSERT_TRUE(idle.update(t + kOffAfterQuietMs - 1));
 
-  // Two minutes from the last moment it was connected.
-  t += 10 * kOffAfterDisconnectMs;
-  TEST_ASSERT_TRUE(idle.update(false, t + kOffAfterDisconnectMs - 1));
-  TEST_ASSERT_FALSE(idle.update(false, t + kOffAfterDisconnectMs));
+  // Two minutes from the last message, it turns off again.
+  TEST_ASSERT_FALSE(idle.update(t + kOffAfterQuietMs));
 }
 
 void test_a_press_wakes_the_panel_for_a_while() {
   IdleTracker idle(0);
-  uint32_t t = kOffAfterDisconnectMs + 5000;
-  TEST_ASSERT_FALSE(idle.update(false, t));
+  uint32_t t = kOffAfterQuietMs + 5000;
+  TEST_ASSERT_FALSE(idle.update(t));
 
   // The waking press does nothing else; a press while on acts as usual.
   TEST_ASSERT_TRUE(idle.press(t));
   TEST_ASSERT_TRUE(idle.on());
-  TEST_ASSERT_TRUE(idle.update(false, t + kWakeForMs - 1));
+  TEST_ASSERT_TRUE(idle.update(t + kWakeForMs - 1));
   TEST_ASSERT_FALSE(idle.press(t + 10000));  // and keeps it on 30 s from then
-  TEST_ASSERT_TRUE(idle.update(false, t + 10000 + kWakeForMs - 1));
-  TEST_ASSERT_FALSE(idle.update(false, t + 10000 + kWakeForMs));
+  TEST_ASSERT_TRUE(idle.update(t + 10000 + kWakeForMs - 1));
+  TEST_ASSERT_FALSE(idle.update(t + 10000 + kWakeForMs));
+
+  // A press while on with more than 30 s left does not shorten the timeout.
+  uint32_t msgAt = t + 100000;
+  idle.message(msgAt);
+  TEST_ASSERT_FALSE(idle.press(msgAt + 10000));
+  TEST_ASSERT_TRUE(idle.update(msgAt + kOffAfterQuietMs - 1));
+  TEST_ASSERT_FALSE(idle.update(msgAt + kOffAfterQuietMs));
 
   // Across millis() wrapping.
   IdleTracker wrap(0xFFFFFFFFu - 1000);
-  TEST_ASSERT_TRUE(wrap.update(false, 1000));
-  TEST_ASSERT_FALSE(wrap.update(false, kOffAfterDisconnectMs));
+  TEST_ASSERT_TRUE(wrap.update(1000));
+  TEST_ASSERT_FALSE(wrap.update(kOffAfterQuietMs));
   TEST_ASSERT_TRUE(wrap.press(0xFFFFFFFFu - 10));
-  TEST_ASSERT_TRUE(wrap.update(false, 100));
+  TEST_ASSERT_TRUE(wrap.update(100));
+  TEST_ASSERT_FALSE(wrap.update(kWakeForMs));
+  wrap.message(0xFFFFFFFFu - 10);
+  TEST_ASSERT_TRUE(wrap.update(100));
+  TEST_ASSERT_FALSE(wrap.update(kOffAfterQuietMs));
 }
 
 int main() {
@@ -327,7 +340,7 @@ int main() {
   RUN_TEST(test_clock_counts_on_and_formats);
   RUN_TEST(test_source_key);
   RUN_TEST(test_screens_step_and_wrap);
-  RUN_TEST(test_panel_turns_off_after_the_mac_goes_away);
+  RUN_TEST(test_panel_turns_off_without_messages);
   RUN_TEST(test_a_press_wakes_the_panel_for_a_while);
   return UNITY_END();
 }
