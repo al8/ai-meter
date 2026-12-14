@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AiMeter — Refined A4 System Screen (480×480)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .amoled-frame {
+      width: 480px;
+      height: 480px;
+      max-width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #000000;
+      border-radius: 44px;
+      box-shadow: 0 0 0 3px #2c2c2e, 0 24px 60px rgba(0, 0, 0, 0.55);
+      position: relative;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      color: #ffffff;
+      user-select: none;
+    }
+    .am-card {
+      background: #1C1C1E;
+      border-radius: 28px;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .am-pill {
+      border-radius: 9999px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    .preset-btn {
+      transition: all 0.15s ease;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-6 m-0">
+  <div class="max-w-4xl mx-auto space-y-6">
+    <!-- Controls Header -->
+    <div class="space-y-3 pb-4 border-b border-[var(--border)]">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-lg font-semibold tracking-tight">Refined A4 System Screen — 1:1 Scale (480×480 AMOLED)</h1>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            CPU utilization + 2m sparkline + escalating thermal badge on top; Memory Pressure + 2m log-scaled Swap I/O (MB/s) sparkline on bottom.
+          </p>
+        </div>
+        <button id="live-toggle" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)]">
+          ▶ Live 1 Hz Sim
+        </button>
+      </div>
+
+      <div class="flex flex-wrap gap-2" id="presets">
+        <button data-preset="calm" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)]">
+          1. Calm / Nominal
+        </button>
+        <button data-preset="staticSwap" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)]">
+          2. High Static Swap, Smooth (0 MB/s)
+        </button>
+        <button data-preset="warm" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)]">
+          3. Busy + Warm + Light Swapping
+        </button>
+        <button data-preset="critical" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)]">
+          4. Throttling + Critical Thrashing
+        </button>
+      </div>
+    </div>
+
+    <!-- Main 480x480 Preview + Notes -->
+    <div class="flex flex-col lg:flex-row items-center lg:items-start gap-8">
+      <!-- 1:1 480x480 AMOLED Screen -->
+      <div class="amoled-frame p-6 flex flex-col justify-between shrink-0" id="screen"></div>
+
+      <!-- Design Notes Panel -->
+      <div class="flex-1 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4 text-xs leading-relaxed">
+        <div>
+          <h2 class="text-sm font-semibold mb-1.5">What each element communicates</h2>
+          <ul class="space-y-2 text-[var(--muted-foreground)]">
+            <li>
+              <strong class="text-[var(--foreground)]">CPU Card (Top):</strong>
+              Large utilization % paired with a 2-minute sparkline (0–100% linear, faint 50% guide). The thermal pill escalates by colour: <em>Nominal</em> (green), <em>Moderate</em> (amber), and <em>Heavy / Trapping</em> (red with a subtle red card border).
+            </li>
+            <li>
+              <strong class="text-[var(--foreground)]">Memory Card (Bottom):</strong>
+              Leads with macOS's authoritative <strong>Memory Pressure</strong> (<em>Normal</em> / <em>Warning</em> / <em>Critical</em>). The 2-minute sparkline plots active <strong>Swap I/O</strong> (<code>swapins + swapouts</code> in MB/s) on a log scale (0 → 256 MB/s) so both light paging (2–15 MB/s) and heavy SSD thrashing (100+ MB/s) read clearly.
+            </li>
+            <li>
+              <strong class="text-[var(--foreground)]">Why Preset 2 matters:</strong>
+              Even with 6.8 GB parked in swap, the sparkline stays flat at <code>0 MB/s</code> and Memory Pressure stays <em>Normal</em>—no false alarm when the Mac feels snappy.
+            </li>
+          </ul>
+        </div>
+        <div class="pt-3 border-t border-[var(--border)] text-[var(--muted-foreground)]">
+          <strong class="text-[var(--foreground)]">Live values in current preset:</strong>
+          <div id="debug-summary" class="font-mono mt-1.5 space-y-0.5 text-[11px]"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const COL = {
+      green: "#30D158",
+      blue: "#0A84FF",
+      amber: "#FF9F0A",
+      red: "#FF453A",
+      muted: "#98989F",
+      pill: "#2C2C2E"
+    };
+
+    const PRESETS = {
+      calm: {
+        label: "Calm / Nominal",
+        cpu: 26,
+        cpuHist: [18, 21, 24, 19, 28, 31, 27, 23, 22, 25, 29, 24, 27, 25, 26],
+        thermalLevel: 0,
+        thermalName: "Nominal",
+        memPressure: 0,
+        memPressureName: "Normal",
+        swapIO: 0.0,
+        swapIOHist: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        swapGB: "0.2",
+        compPct: 9,
+        usedGB: "21.8",
+        totalGB: "36",
+        memPct: 61
+      },
+      staticSwap: {
+        label: "High Static Swap, Smooth",
+        cpu: 34,
+        cpuHist: [30, 35, 32, 38, 36, 31, 33, 29, 34, 37, 35, 32, 36, 33, 34],
+        thermalLevel: 0,
+        thermalName: "Nominal",
+        memPressure: 0,
+        memPressureName: "Normal",
+        swapIO: 0.0,
+        swapIOHist: [0, 0, 0.3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        swapGB: "6.8",
+        compPct: 22,
+        usedGB: "28.4",
+        totalGB: "36",
+        memPct: 79
+      },
+      warm: {
+        label: "Busy + Warm + Light Swapping",
+        cpu: 82,
+        cpuHist: [52, 64, 71, 78, 84, 80, 86, 88, 79, 83, 85, 81, 84, 79, 82],
+        thermalLevel: 1,
+        thermalName: "Moderate",
+        memPressure: 1,
+        memPressureName: "Warning",
+        swapIO: 14.2,
+        swapIOHist: [0, 0.8, 2.1, 4.5, 9.2, 6.4, 12.0, 18.5, 11.2, 8.7, 15.3, 19.1, 13.4, 16.0, 14.2],
+        swapGB: "5.4",
+        compPct: 26,
+        usedGB: "30.8",
+        totalGB: "36",
+        memPct: 86
+      },
+      critical: {
+        label: "Throttling + Critical Thrashing",
+        cpu: 94,
+        cpuHist: [78, 85, 91, 95, 92, 96, 94, 98, 95, 93, 97, 94, 96, 93, 94],
+        thermalLevel: 2,
+        thermalName: "Heavy",
+        memPressure: 2,
+        memPressureName: "Critical",
+        swapIO: 164.0,
+        swapIOHist: [18, 34, 62, 95, 140, 118, 175, 210, 152, 188, 195, 144, 172, 181, 164],
+        swapGB: "14.2",
+        compPct: 36,
+        usedGB: "34.4",
+        totalGB: "36",
+        memPct: 96
+      }
+    };
+
+    let currentKey = "calm";
+    let state = cloneState(PRESETS.calm);
+    let liveTimer = null;
+
+    function cloneState(p) {
+      return {
+        ...p,
+        cpuHist: [...p.cpuHist],
+        swapIOHist: [...p.swapIOHist]
+      };
+    }
+
+    function cpuColor(s) {
+      if (s.thermalLevel >= 2) return COL.red;
+      if (s.thermalLevel === 1 || s.cpu >= 80) return COL.amber;
+      if (s.cpu >= 50) return COL.blue;
+      return COL.green;
+    }
+
+    function thermalColor(level) {
+      if (level >= 2) return COL.red;
+      if (level === 1) return COL.amber;
+      return COL.green;
+    }
+
+    function memColor(p) {
+      if (p === 2) return COL.red;
+      if (p === 1) return COL.amber;
+      return COL.green;
+    }
+
+    // Log scale for Swap I/O MB/s: 0 -> 0%, 1 -> 12%, 10 -> 43%, 64 -> 75%, 256+ -> 100%
+    function swapIONorm(mbps) {
+      if (mbps <= 0.05) return 0;
+      const maxLog = Math.log2(257);
+      return Math.min(1, Math.log2(mbps + 1) / maxLog);
+    }
+
+    function formatRate(mbps) {
+      if (mbps < 0.1) return "0 MB/s";
+      if (mbps < 10) return `${mbps.toFixed(1)} MB/s`;
+      return `${Math.round(mbps)} MB/s`;
+    }
+
+    function sparklineSVG(normValues, color, id, showMidline = true, width = 200, height = 68) {
+      const padY = 5;
+      const usableH = height - padY * 2;
+      const pts = normValues.map((v, i) => {
+        const x = (i / (normValues.length - 1)) * width;
+        const y = height - padY - Math.max(0, Math.min(1, v)) * usableH;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      const fillPts = `0,${height - padY} ${pts} ${width},${height - padY}`;
+      const last = normValues[normValues.length - 1];
+      const lastY = height - padY - Math.max(0, Math.min(1, last)) * usableH;
+
+      return `
+        <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" class="overflow-visible">
+          <defs>
+            <linearGradient id="grad-${id}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${color}" stop-opacity="0.34" />
+              <stop offset="100%" stop-color="${color}" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          ${showMidline ? `<line x1="0" y1="${height / 2}" x2="${width}" y2="${height / 2}" stroke="#2C2C2E" stroke-width="1" stroke-dasharray="4 4" />` : ''}
+          <line x1="0" y1="${height - padY}" x2="${width}" y2="${height - padY}" stroke="#2C2C2E" stroke-width="1" />
+          <polygon points="${fillPts}" fill="url(#grad-${id})" />
+          <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"
+                    style="filter: drop-shadow(0 0 5px ${color}66);" />
+          <circle cx="${width}" cy="${lastY.toFixed(1)}" r="3.5" fill="${color}" style="filter: drop-shadow(0 0 6px ${color});" />
+        </svg>
+      `;
+    }
+
+    function render() {
+      const s = state;
+      const cCol = cpuColor(s);
+      const tCol = thermalColor(s.thermalLevel);
+      const mCol = memColor(s.memPressure);
+      const tHot = s.thermalLevel >= 1;
+      const mHot = s.memPressure >= 1;
+
+      const thermalBadgeText = `Thermal: ${s.thermalName}`;
+
+      const cpuNorm = s.cpuHist.map((v) => v / 100);
+      const swapNorm = s.swapIOHist.map(swapIONorm);
+
+      document.getElementById("screen").innerHTML = `
+        <!-- Header (matches AiMeter y=22, 48pt clock) -->
+        <div class="flex items-center justify-center gap-4 pt-0.5">
+          <span class="am-pill px-4 py-1.5 text-[16px]" style="background:#2C2C2E;color:#ffffff;">Mac</span>
+          <span style="font-size:40px;font-weight:600;letter-spacing:-0.02em;line-height:1;">10:33 AM</span>
+        </div>
+
+        <!-- Two Stacked Cards (matches AiMeter 432x146 rhythm) -->
+        <div class="space-y-3.5 my-1">
+          <!-- TOP CARD: CPU Utilization + Thermal Throttling -->
+          <div class="am-card px-6 py-4 flex flex-col justify-between"
+               style="height:152px;border:2px solid ${tHot ? tCol + '99' : 'transparent'};box-shadow:${s.thermalLevel >= 2 ? '0 0 24px ' + tCol + '28' : 'none'};">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div style="font-size:13px;font-weight:600;letter-spacing:0.04em;color:#98989F;">CPU</div>
+                <div style="font-size:48px;font-weight:700;line-height:1.05;letter-spacing:-0.02em;margin-top:2px;">${s.cpu}%</div>
+              </div>
+              <div class="pt-1 shrink-0">
+                ${sparklineSVG(cpuNorm, cCol, "cpu", true, 192, 68)}
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <span class="am-pill px-3 py-1 text-[13px]"
+                    style="background:${tHot ? tCol + '2B' : '#2C2C2E'};color:${tHot ? tCol : '#30D158'};">
+                ${thermalBadgeText}
+              </span>
+              <span style="font-size:13px;color:#98989F;">Last 2m</span>
+            </div>
+          </div>
+
+          <!-- BOTTOM CARD: Memory Pressure + Swap I/O Sparkline -->
+          <div class="am-card px-6 py-4 flex flex-col justify-between"
+               style="height:152px;border:2px solid ${mHot ? mCol + '99' : 'transparent'};box-shadow:${s.memPressure >= 2 ? '0 0 24px ' + mCol + '28' : 'none'};">
+            <div class="flex items-center justify-between">
+              <div style="font-size:13px;font-weight:600;letter-spacing:0.04em;color:#98989F;">MEMORY</div>
+              <div style="font-size:13px;color:#98989F;">${s.usedGB}/${s.totalGB} GB · <strong style="color:#E5E5EA;font-weight:600;">${s.memPct}%</strong></div>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div style="font-size:36px;font-weight:700;line-height:1.05;letter-spacing:-0.01em;color:${mCol};">${s.memPressureName}</div>
+                <div style="font-size:13px;color:#98989F;margin-top:4px;">Swap I/O · <span style="color:${s.swapIO >= 1 ? '#fff' : '#E5E5EA'};font-weight:600;">${formatRate(s.swapIO)}</span></div>
+              </div>
+              <div class="shrink-0">
+                ${sparklineSVG(swapNorm, mCol, "swap", false, 192, 56)}
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-1" style="font-size:14px;color:#98989F;">
+              <span>Swap <strong style="color:#E5E5EA;font-weight:600;">${s.swapGB} GB</strong></span>
+              <span>Compressed <strong style="color:#E5E5EA;font-weight:600;">${s.compPct}%</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer status -->
+        <div class="text-center pb-0.5" style="font-size:16px;color:#98989F;">Updated just now</div>
+      `;
+
+      document.getElementById("debug-summary").innerHTML = `
+        <div>CPU: ${s.cpu}% · Thermal: ${s.thermalName} (level ${s.thermalLevel})</div>
+        <div>Memory Pressure: ${s.memPressureName} (level ${s.memPressure})</div>
+        <div>Swap I/O: ${formatRate(s.swapIO)} (log-scaled on sparkline)</div>
+        <div>RAM: ${s.usedGB}/${s.totalGB} GB (${s.memPct}%) · Swap Used: ${s.swapGB} GB · Compressed: ${s.compPct}%</div>
+      `;
+    }
+
+    function selectPreset(key) {
+      currentKey = key;
+      state = cloneState(PRESETS[key]);
+      document.querySelectorAll("#presets button").forEach((b) => {
+        const active = b.dataset.preset === key;
+        b.style.background = active ? "var(--primary)" : "var(--card)";
+        b.style.color = active ? "var(--primary-foreground)" : "var(--foreground)";
+        b.style.borderColor = active ? "var(--primary)" : "var(--border)";
+      });
+      render();
+    }
+
+    function tickSim() {
+      const base = PRESETS[currentKey];
+      const jitterCpu = Math.round((Math.random() - 0.5) * 10);
+      state.cpu = Math.max(2, Math.min(100, base.cpu + jitterCpu));
+      state.cpuHist.shift();
+      state.cpuHist.push(state.cpu);
+
+      let nextIO = 0;
+      if (base.swapIO > 0) {
+        const factor = 0.65 + Math.random() * 0.7;
+        nextIO = Math.max(0, base.swapIO * factor);
+      } else if (currentKey === "staticSwap" && Math.random() < 0.12) {
+        nextIO = Math.random() * 0.6;
+      }
+      state.swapIO = nextIO;
+      state.swapIOHist.shift();
+      state.swapIOHist.push(nextIO);
+      render();
+    }
+
+    document.querySelectorAll("#presets button").forEach((b) => {
+      b.addEventListener("click", () => selectPreset(b.dataset.preset));
+    });
+
+    const liveBtn = document.getElementById("live-toggle");
+    liveBtn.addEventListener("click", () => {
+      if (liveTimer) {
+        clearInterval(liveTimer);
+        liveTimer = null;
+        liveBtn.textContent = "▶ Live 1 Hz Sim";
+        liveBtn.style.background = "var(--card)";
+        liveBtn.style.color = "var(--foreground)";
+      } else {
+        liveTimer = setInterval(tickSim, 1000);
+        liveBtn.textContent = "⏸ Pause 1 Hz Sim";
+        liveBtn.style.background = "var(--primary)";
+        liveBtn.style.color = "var(--primary-foreground)";
+      }
+    });
+
+    selectPreset("calm");
+  </script>
+</body>
+</html>

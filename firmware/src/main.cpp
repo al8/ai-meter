@@ -131,8 +131,8 @@ void updateStatus(int i, uint32_t now) {
 }
 
 // The summary's status line, for the sources it shows: the link's state
-// if that's down; else the first problem, with its source's name; else the
-// older reading's "Updated ..." line.
+// if that's down; else the first problem, with its source's name; else
+// blank (no "Updated ..." footer — stale AI cards dim instead).
 void updateSummaryStatus() {
   char next[sizeof summaryStatus] = "";
   bool problem = false;
@@ -142,16 +142,13 @@ void updateSummaryStatus() {
     snprintf(next, sizeof next, "%s", sources[0].status);
     problem = true;
   } else {
-    int oldest = -1;
     for (int i = 0; i < count; i++) {
       if (sources[i].problem) {
-        snprintf(next, sizeof next, "%s  ·  %s", kSources[i]->name, sources[i].status);
+        snprintf(next, sizeof next, "%s  •  %s", kSources[i]->name, sources[i].status);
         problem = true;
         break;
       }
-      if (oldest < 0 || int32_t(sources[i].lastMessageMs - sources[oldest].lastMessageMs) < 0) oldest = i;
     }
-    if (!problem && oldest >= 0) snprintf(next, sizeof next, "%s", sources[oldest].status);
   }
 
   if (strcmp(next, summaryStatus) != 0) {

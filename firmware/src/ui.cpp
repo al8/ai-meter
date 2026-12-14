@@ -45,14 +45,27 @@ struct Screen {
   lv_obj_t* status;
 };
 
-// The summary: the first sources' 5-hour limits, a card each, with the
-// source's logo where a detail screen's card has its window's name.
+// The summary: the first two sources' 5-hour limits as compact cards on top,
+// plus separate CPU and Memory 2-minute sparkline bubbles underneath.
 constexpr int kSummaryCards = 2;
 struct Summary {
   lv_obj_t* root;
   lv_obj_t* clock;
   Card cards[kSummaryCards];
   int cardCount;
+  lv_obj_t* cpuCard;
+  lv_obj_t* cpuPercent;
+  lv_obj_t* cpuChart;
+  lv_chart_series_t* cpuSeries;
+  lv_obj_t* thermalPill;
+  lv_obj_t* thermalLabel;
+  lv_obj_t* memCard;
+  lv_obj_t* memPercent;
+  lv_obj_t* memPressure;
+  lv_obj_t* swapIo;
+  lv_obj_t* swapUsed;
+  lv_obj_t* swapChart;
+  lv_chart_series_t* swapSeries;
   lv_obj_t* status;
 };
 
@@ -175,6 +188,57 @@ Card makeCard(lv_obj_t* screen, int y, const char* label, const lv_img_dsc_t* lo
   return c;
 }
 
+// Compact AI card for the revamped Summary screen (432x92): keeps the same
+// visual grammar as makeCard (big % left, logo top-right, full-width glowing
+// bar + pace marker, reset / conditional Week % line).
+Card makeSummaryAiCard(lv_obj_t* screen, int y, const lv_img_dsc_t* logo, lv_color_t color) {
+  constexpr int kCompactH = 92;
+  constexpr int kCompactBarH = 12;
+  Card c;
+  c.color = color;
+  c.box = makeBox(screen);
+  lv_obj_set_size(c.box, kCardWidth, kCompactH);
+  lv_obj_set_pos(c.box, kMargin, y);
+  lv_obj_set_style_bg_color(c.box, kCard, 0);
+  lv_obj_set_style_bg_opa(c.box, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(c.box, 22, 0);
+
+  c.percent = makeLabel(c.box, &lv_font_montserrat_28, kText);
+  lv_obj_set_pos(c.percent, kCardPad, 10);
+
+  lv_obj_t* img = lv_img_create(c.box);
+  lv_img_set_src(img, logo);
+  lv_img_set_zoom(img, 160);  // ~62.5% of 48x44 -> ~30x28 px
+  lv_img_set_antialias(img, true);
+  lv_obj_align(img, LV_ALIGN_TOP_RIGHT, -18, 2);
+
+  c.bar = lv_bar_create(c.box);
+  lv_obj_set_size(c.bar, kBarWidth, kCompactBarH);
+  lv_obj_set_pos(c.bar, kCardPad, 48);
+  lv_bar_set_range(c.bar, 0, 1000);
+  lv_obj_set_style_bg_color(c.bar, kTrack, LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(c.bar, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_style_radius(c.bar, kCompactBarH / 2, LV_PART_MAIN);
+  lv_obj_set_style_radius(c.bar, kCompactBarH / 2, LV_PART_INDICATOR);
+  lv_obj_set_style_shadow_width(c.bar, 18, LV_PART_INDICATOR);
+  lv_obj_set_style_shadow_opa(c.bar, LV_OPA_60, LV_PART_INDICATOR);
+  lv_obj_set_style_anim_time(c.bar, 0, 0);
+  lv_obj_add_flag(c.bar, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+
+  c.paceMark = makeBox(c.bar);
+  lv_obj_set_size(c.paceMark, 3, kCompactBarH + 8);
+  lv_obj_set_style_bg_color(c.paceMark, kText, 0);
+  lv_obj_set_style_bg_opa(c.paceMark, LV_OPA_80, 0);
+  lv_obj_set_style_radius(c.paceMark, 2, 0);
+
+  c.resets = makeLabel(c.box, &lv_font_montserrat_16, kSecondary);
+  lv_label_set_recolor(c.resets, true);
+  lv_label_set_long_mode(c.resets, LV_LABEL_LONG_DOT);
+  lv_obj_set_width(c.resets, kBarWidth);
+  lv_obj_set_pos(c.resets, kCardPad, 66);
+  return c;
+}
+
 lv_color_t barColor(const Card& c, const aimeter::Bucket& b, aimeter::Pace p) {
   switch (aimeter::tint(b, p)) {
     case aimeter::Tint::Red: return kRed;
@@ -272,22 +336,123 @@ Screen makeScreen(const SourceInfo& source) {
   return s;
 }
 
+constexpr uint32_t kSummaryAiStaleMs = 5u * 60u * 1000u;
+
+void showSummaryCard(Card& c, const aimeter::Bucket* fiveHour, const aimeter::Bucket* weekly, bool stale) {
+  showCard(c, fiveHour);
+  lv_obj_set_style_opa(c.box, stale ? LV_OPA_40 : LV_OPA_COVER, 0);
+  if (!fiveHour || !fiveHour->present) return;
+  // Re-centre the compact 20 px pace marker on the 12 px bar.
+  if (!lv_obj_has_flag(c.paceMark, LV_OBJ_FLAG_HIDDEN)) {
+    lv_obj_set_y(c.paceMark, -4);
+  }
+  // Surface weekly quota only when it is low (< 25%) or tighter than 5-hour.
+  if (weekly && weekly->present &&
+      (weekly->remaining < 0.25f || weekly->remaining < fiveHour->remaining)) {
+    char wkPct[8], combined[80];
+    aimeter::formatPercent(weekly->remaining, wkPct, sizeof wkPct);
+    const char* existing = lv_label_get_text(c.resets);
+    if (existing && existing[0]) {
+      snprintf(combined, sizeof combined, "#FF9F0A Week %s#  •  %s", wkPct, existing);
+    } else {
+      snprintf(combined, sizeof combined, "#FF9F0A Week %s#", wkPct);
+    }
+    lv_label_set_text(c.resets, combined);
+  }
+}
+
+lv_obj_t* makeSparkline(lv_obj_t* parent, int x, int y, int w, int h, bool midline, lv_chart_series_t** seriesOut);
+
 void makeSummary() {
+  constexpr int kBubbleW = 210;
+  constexpr int kBubbleH = 138;
+  constexpr int kBubbleY = 286;
+  constexpr int kSparkH = 96;
+
   summary.root = makeRoot();
 
-  // "5-hour" in a pill where a source screen has its logo.
-  lv_obj_t* header = makeRow(summary.root, 18);
-  lv_obj_align(header, LV_ALIGN_TOP_MID, 0, 22);
-  makePill(header, "5-hour");
-  summary.clock = makeLabel(header, &lv_font_montserrat_48, kText);
+  summary.clock = makeLabel(summary.root, &lv_font_montserrat_48, kText);
+  lv_obj_align(summary.clock, LV_ALIGN_TOP_MID, 0, 18);
 
   summary.cardCount = screenCount < kSummaryCards ? screenCount : kSummaryCards;
-  const int ys[kSummaryCards] = {kFirstCardY, kSecondCardY};
+  const int ys[kSummaryCards] = {80, 182};
   for (int i = 0; i < summary.cardCount; i++) {
-    summary.cards[i] = makeCard(summary.root, ys[i], nullptr, kSources[i]->logo, kBlue);
+    summary.cards[i] = makeSummaryAiCard(summary.root, ys[i], kSources[i]->logo, kBlue);
   }
 
+  // --- Left Bottom Bubble: CPU + Full-Bleed 2m Sparkline Backdrop ---
+  lv_obj_t* cpuBox = makeBox(summary.root);
+  summary.cpuCard = cpuBox;
+  lv_obj_set_size(cpuBox, kBubbleW, kBubbleH);
+  lv_obj_set_pos(cpuBox, kMargin, kBubbleY);
+  lv_obj_set_style_bg_color(cpuBox, kCard, 0);
+  lv_obj_set_style_bg_opa(cpuBox, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(cpuBox, 22, 0);
+  lv_obj_set_style_clip_corner(cpuBox, true, 0);
+  lv_obj_set_style_border_width(cpuBox, 2, 0);
+  lv_obj_set_style_border_opa(cpuBox, LV_OPA_TRANSP, 0);
+
+  summary.cpuChart = makeSparkline(cpuBox, 0, kBubbleH - kSparkH, kBubbleW, kSparkH, false, &summary.cpuSeries);
+  lv_obj_set_style_line_width(summary.cpuChart, 2, LV_PART_ITEMS);
+  lv_obj_set_style_line_opa(summary.cpuChart, LV_OPA_60, LV_PART_ITEMS);
+
+  lv_obj_t* cpuTitle = makeLabel(cpuBox, &lv_font_montserrat_16, kSecondary);
+  lv_label_set_text(cpuTitle, "CPU");
+  lv_obj_set_pos(cpuTitle, 16, 12);
+
+  summary.thermalPill = makeBox(cpuBox);
+  lv_obj_set_size(summary.thermalPill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+  lv_obj_set_style_bg_color(summary.thermalPill, kPill, 0);
+  lv_obj_set_style_bg_opa(summary.thermalPill, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(summary.thermalPill, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_pad_hor(summary.thermalPill, 10, 0);
+  lv_obj_set_style_pad_ver(summary.thermalPill, 3, 0);
+  lv_obj_align(summary.thermalPill, LV_ALIGN_TOP_RIGHT, -14, 10);
+  summary.thermalLabel = makeLabel(summary.thermalPill, &lv_font_montserrat_16, kGreen);
+  lv_label_set_text(summary.thermalLabel, "--");
+
+  summary.cpuPercent = makeLabel(cpuBox, &lv_font_montserrat_48, kText);
+  lv_label_set_text(summary.cpuPercent, "--%");
+  lv_obj_set_pos(summary.cpuPercent, 16, 52);
+
+  // --- Right Bottom Bubble: Memory Pressure + Full-Bleed 2m Sparkline Backdrop ---
+  lv_obj_t* memBox = makeBox(summary.root);
+  summary.memCard = memBox;
+  lv_obj_set_size(memBox, kBubbleW, kBubbleH);
+  lv_obj_set_pos(memBox, kMargin + kBubbleW + 12, kBubbleY);
+  lv_obj_set_style_bg_color(memBox, kCard, 0);
+  lv_obj_set_style_bg_opa(memBox, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(memBox, 22, 0);
+  lv_obj_set_style_clip_corner(memBox, true, 0);
+  lv_obj_set_style_border_width(memBox, 2, 0);
+  lv_obj_set_style_border_opa(memBox, LV_OPA_TRANSP, 0);
+
+  summary.swapChart = makeSparkline(memBox, 0, kBubbleH - kSparkH, kBubbleW, kSparkH, false, &summary.swapSeries);
+  lv_obj_set_style_line_width(summary.swapChart, 2, LV_PART_ITEMS);
+  lv_obj_set_style_line_opa(summary.swapChart, LV_OPA_60, LV_PART_ITEMS);
+
+  lv_obj_t* memTitle = makeLabel(memBox, &lv_font_montserrat_16, kSecondary);
+  lv_label_set_text(memTitle, "MEMORY");
+  lv_obj_set_pos(memTitle, 16, 12);
+
+  summary.memPercent = makeLabel(memBox, &lv_font_montserrat_16, lv_color_hex(0xE5E5EA));
+  lv_label_set_text(summary.memPercent, "--%");
+  lv_obj_align(summary.memPercent, LV_ALIGN_TOP_RIGHT, -16, 12);
+
+  summary.memPressure = makeLabel(memBox, &lv_font_montserrat_28, kText);
+  lv_label_set_text(summary.memPressure, "--");
+  lv_obj_set_pos(summary.memPressure, 16, 52);
+
+  summary.swapIo = makeLabel(memBox, &lv_font_montserrat_16, lv_color_hex(0xE5E5EA));
+  lv_label_set_text(summary.swapIo, "--");
+  lv_obj_align(summary.swapIo, LV_ALIGN_BOTTOM_LEFT, 16, -12);
+
+  summary.swapUsed = makeLabel(memBox, &lv_font_montserrat_16, lv_color_hex(0xE5E5EA));
+  lv_label_set_text(summary.swapUsed, "");
+  lv_obj_align(summary.swapUsed, LV_ALIGN_BOTTOM_RIGHT, -16, -12);
+
   summary.status = makeStatus(summary.root);
+  lv_obj_align(summary.status, LV_ALIGN_BOTTOM_MID, 0, -16);
 }
 
 lv_color_t systemTintColor(aimeter::SystemTint t) {
@@ -439,7 +604,10 @@ void ui_show(int source, const aimeter::Reading& reading, uint32_t nowMs) {
   if (!reading.ok || reading.groupCount == 0) {
     showCard(s.fiveHour, nullptr);
     showCard(s.weekly, nullptr);
-    if (onSummary) showCard(*onSummary, nullptr);
+    if (onSummary) {
+      showCard(*onSummary, nullptr);
+      lv_obj_set_style_opa(onSummary->box, LV_OPA_COVER, 0);
+    }
     return;
   }
   // Only the first group: the Mac puts the menu bar's group (Gemini) there.
@@ -448,7 +616,7 @@ void ui_show(int source, const aimeter::Reading& reading, uint32_t nowMs) {
   aimeter::Bucket weekly = aimeter::current(reading.groups[0].weekly, elapsed);
   showCard(s.fiveHour, &fiveHour);
   showCard(s.weekly, &weekly);
-  if (onSummary) showCard(*onSummary, &fiveHour);
+  if (onSummary) showSummaryCard(*onSummary, &fiveHour, &weekly, elapsed > kSummaryAiStaleMs);
 }
 
 void ui_show_system(const aimeter::SystemMetrics* metrics, const aimeter::SystemHistory& history) {
@@ -467,6 +635,21 @@ void ui_show_system(const aimeter::SystemMetrics* metrics, const aimeter::System
     lv_obj_set_style_border_opa(systemScreen.memCard, LV_OPA_TRANSP, 0);
     lv_chart_set_all_value(systemScreen.cpuChart, systemScreen.cpuSeries, LV_CHART_POINT_NONE);
     lv_chart_set_all_value(systemScreen.swapChart, systemScreen.swapSeries, LV_CHART_POINT_NONE);
+
+    // Summary bubbles
+    lv_label_set_text(summary.cpuPercent, "--%");
+    lv_label_set_text(summary.thermalLabel, "--");
+    lv_obj_set_style_text_color(summary.thermalLabel, kSecondary, 0);
+    lv_obj_set_style_bg_color(summary.thermalPill, kPill, 0);
+    lv_obj_set_style_border_opa(summary.cpuCard, LV_OPA_TRANSP, 0);
+    lv_label_set_text(summary.memPercent, "--%");
+    lv_label_set_text(summary.memPressure, "--");
+    lv_obj_set_style_text_color(summary.memPressure, kSecondary, 0);
+    lv_label_set_text(summary.swapIo, "--");
+    lv_label_set_text(summary.swapUsed, "");
+    lv_obj_set_style_border_opa(summary.memCard, LV_OPA_TRANSP, 0);
+    lv_chart_set_all_value(summary.cpuChart, summary.cpuSeries, LV_CHART_POINT_NONE);
+    lv_chart_set_all_value(summary.swapChart, summary.swapSeries, LV_CHART_POINT_NONE);
     return;
   }
 
@@ -518,9 +701,42 @@ void ui_show_system(const aimeter::SystemMetrics* metrics, const aimeter::System
     lv_obj_set_style_border_opa(systemScreen.memCard, LV_OPA_TRANSP, 0);
   }
 
-  // Update both 2-minute sparklines right-aligned so earliest & latest align vertically.
+  // Update Summary CPU & Memory bubbles
+  snprintf(buf, sizeof buf, "%u%%", unsigned(metrics->cpu));
+  lv_label_set_text(summary.cpuPercent, buf);
+  lv_label_set_text(summary.thermalLabel, aimeter::thermalName(metrics->thermal));
+  lv_obj_set_style_text_color(summary.thermalLabel, thCol, 0);
+  if (metrics->thermal >= 1) {
+    lv_obj_set_style_bg_color(summary.thermalPill, lv_color_mix(thCol, kCard, 48), 0);
+    lv_obj_set_style_border_color(summary.cpuCard, thCol, 0);
+    lv_obj_set_style_border_opa(summary.cpuCard, LV_OPA_60, 0);
+  } else {
+    lv_obj_set_style_bg_color(summary.thermalPill, kPill, 0);
+    lv_obj_set_style_border_opa(summary.cpuCard, LV_OPA_TRANSP, 0);
+  }
+
+  snprintf(buf, sizeof buf, "%u%%", unsigned(metrics->memPercent));
+  lv_label_set_text(summary.memPercent, buf);
+  lv_label_set_text(summary.memPressure, aimeter::memPressureName(metrics->memPressure));
+  lv_obj_set_style_text_color(summary.memPressure, mpCol, 0);
+  lv_label_set_text(summary.swapIo, ioStr);
+  lv_obj_set_style_text_color(summary.swapIo,
+                              metrics->swapIoTenths >= 10 ? kText : lv_color_hex(0xE5E5EA), 0);
+  if (metrics->memPressure >= 1) {
+    snprintf(buf, sizeof buf, "Swap %sG", swapStr);
+    lv_label_set_text(summary.swapUsed, buf);
+    lv_obj_set_style_border_color(summary.memCard, mpCol, 0);
+    lv_obj_set_style_border_opa(summary.memCard, LV_OPA_60, 0);
+  } else {
+    lv_label_set_text(summary.swapUsed, "");
+    lv_obj_set_style_border_opa(summary.memCard, LV_OPA_TRANSP, 0);
+  }
+
+  // Update both 2-minute sparklines (System screen + Summary bubbles).
   lv_chart_set_series_color(systemScreen.cpuChart, systemScreen.cpuSeries, cpuCol);
   lv_chart_set_series_color(systemScreen.swapChart, systemScreen.swapSeries, mpCol);
+  lv_chart_set_series_color(summary.cpuChart, summary.cpuSeries, cpuCol);
+  lv_chart_set_series_color(summary.swapChart, summary.swapSeries, mpCol);
 
   int n = history.count();
   int pad = aimeter::kSystemHistoryLen - n;
@@ -528,14 +744,22 @@ void ui_show_system(const aimeter::SystemMetrics* metrics, const aimeter::System
     if (i < pad) {
       lv_chart_set_value_by_id(systemScreen.cpuChart, systemScreen.cpuSeries, i, LV_CHART_POINT_NONE);
       lv_chart_set_value_by_id(systemScreen.swapChart, systemScreen.swapSeries, i, LV_CHART_POINT_NONE);
+      lv_chart_set_value_by_id(summary.cpuChart, summary.cpuSeries, i, LV_CHART_POINT_NONE);
+      lv_chart_set_value_by_id(summary.swapChart, summary.swapSeries, i, LV_CHART_POINT_NONE);
     } else {
       int idx = i - pad;
-      lv_chart_set_value_by_id(systemScreen.cpuChart, systemScreen.cpuSeries, i, history.cpuAt(idx));
-      lv_chart_set_value_by_id(systemScreen.swapChart, systemScreen.swapSeries, i, history.swapIoAt(idx));
+      uint8_t cVal = history.cpuAt(idx);
+      uint8_t sVal = history.swapIoAt(idx);
+      lv_chart_set_value_by_id(systemScreen.cpuChart, systemScreen.cpuSeries, i, cVal);
+      lv_chart_set_value_by_id(systemScreen.swapChart, systemScreen.swapSeries, i, sVal);
+      lv_chart_set_value_by_id(summary.cpuChart, summary.cpuSeries, i, cVal);
+      lv_chart_set_value_by_id(summary.swapChart, summary.swapSeries, i, sVal);
     }
   }
   lv_chart_refresh(systemScreen.cpuChart);
   lv_chart_refresh(systemScreen.swapChart);
+  lv_chart_refresh(summary.cpuChart);
+  lv_chart_refresh(summary.swapChart);
 }
 
 void ui_set_clock(const char* text) {

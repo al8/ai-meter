@@ -7,15 +7,17 @@ LE. Renamed from AgyMeter on 2026-12-10.
 
 The README is the full description: what it shows, where the numbers come
 from, the file table, and how to add a source. `docs/protocol.md` is the
-Bluetooth message format. Read the part you're changing before changing it.
+Bluetooth message format; `docs/ui-design.md` (with interactive HTML
+playgrounds in `docs/mockups/`) is the desk display UI design spec. Read the
+part you're changing before changing it.
 
 ## Layout
 
 - `mac/`: SwiftPM package. `AiMeterCore` (model, pace math, providers,
   `DevicePayload`; no UI), `AiMeterBLE` (`DisplayLink`), `AiMeter` (the app).
 - `firmware/`: PlatformIO, Arduino on ESP-IDF, LVGL 8.4, NimBLE-Arduino.
-- `docs/protocol.md`; one `README.md` at the root for everything. Don't add
-  per-folder READMEs.
+- `docs/protocol.md`, `docs/ui-design.md`, and `docs/mockups/`; one
+  `README.md` at the root for everything. Don't add per-folder READMEs.
 
 ## Commands
 

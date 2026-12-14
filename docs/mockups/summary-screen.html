@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AiMeter Revamped Summary — 1:1 Final Mockup (480×480)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .amoled-frame {
+      width: 480px;
+      height: 480px;
+      max-width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #000000;
+      border-radius: 44px;
+      box-shadow: 0 0 0 3px #2c2c2e, 0 24px 60px rgba(0, 0, 0, 0.55);
+      position: relative;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      color: #ffffff;
+      user-select: none;
+    }
+    .am-card {
+      background: #1C1C1E;
+      border-radius: 22px;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .am-pill {
+      border-radius: 9999px;
+      padding: 3px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+    .am-track {
+      background: #2C2C2E;
+      border-radius: 9999px;
+      position: relative;
+    }
+    .preset-btn {
+      transition: all 0.15s ease;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-6 m-0">
+  <div class="max-w-4xl mx-auto space-y-6">
+    <!-- Header Controls -->
+    <div class="space-y-3 pb-4 border-b border-[var(--border)]">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-lg font-semibold tracking-tight">Revamped Summary Screen — 1:1 Scale (480×480 AMOLED)</h1>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            Current AiMeter AI card design (big % left, logo right, wide glowing bar + pace marker, reset/Week line) over B3-B CPU &amp; Memory bubbles (full-bleed sparkline backdrop + larger hero text).
+          </p>
+        </div>
+        <button id="live-toggle" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)]">
+          ▶ Live 1 Hz Sim
+        </button>
+      </div>
+      <div class="flex flex-wrap gap-2" id="presets">
+        <button data-preset="calm" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)]">1. All Healthy</button>
+        <button data-preset="warn" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)]">2. Ahead of Pace + Warm</button>
+        <button data-preset="critical" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)]">3. Exhausted + Critical Mac</button>
+        <button data-preset="stale" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)]">4. Stale AI (&gt; 5m)</button>
+        <button data-preset="disconnected" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)]">5. Mac Disconnected</button>
+      </div>
+    </div>
+
+    <!-- 1:1 Frame + Pixel Budget Notes -->
+    <div class="flex flex-col lg:flex-row items-center lg:items-start gap-8">
+      <div class="amoled-frame shrink-0" id="screen"></div>
+
+      <div class="flex-1 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3 text-xs leading-relaxed text-[var(--muted-foreground)]">
+        <h2 class="text-sm font-semibold text-[var(--foreground)]">Exact 480×480 LVGL Layout Budget</h2>
+        <ul class="space-y-1.5">
+          <li><strong class="text-[var(--foreground)]">Header (y = 18..68):</strong> Centered 48 pt clock (matches other screens, drops the <code>5-hour</code> pill since Summary now covers AI + Mac).</li>
+          <li><strong class="text-[var(--foreground)]">AI Card 1 &amp; 2 (432×92 each, y = 80 &amp; 182):</strong> Preserves the exact current Summary card grammar—big left <code>%</code>, source logo top-right, full-width <code>384×12</code> glowing bar + vertical pace marker, and <code>16 pt</code> reset line (prefixed with amber <code>Week XX% •</code> only when weekly quota is low). Dims to <code>40%</code> opacity (<code>LV_OPA_40</code>) when &gt; 5 minutes stale.</li>
+          <li><strong class="text-[var(--foreground)]">CPU &amp; Memory Bubbles (210×138 each, y = 286, B3-B style):</strong> Full-bleed 2-minute sparkline runs subtly across the lower half of each bubble, giving room for larger hero text (<code>48 pt</code> CPU %, <code>28 pt</code> Memory Pressure), with the Thermal pill top-right on CPU and RAM <code>%</code> top-right + <code>Swap I/O</code> bottom-left + conditional <code>Swap X.XG</code> bottom-right (on Warning/Critical) on Memory.</li>
+          <li><strong class="text-[var(--foreground)]">Footer (y = 442):</strong> Blank when healthy (no <code>"Updated ..."</code> line—stale AI cards dim instead); shows amber 20 pt status only on BLE disconnect or source errors.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const COL = { blue: "#0A84FF", green: "#30D158", amber: "#FF9F0A", red: "#FF453A", muted: "#98989F" };
+
+    const PRESETS = {
+      calm: {
+        clock: "2:20 PM",
+        gemini: { pct: 84, pacePos: 72, color: COL.blue, sub: "Resets in 3h 36m", wkWarn: "" },
+        claude: { pct: 68, pacePos: 60, color: COL.blue, sub: "Resets in 3h 00m", wkWarn: "" },
+        cpu: 28, cpuHist: [18, 22, 25, 20, 29, 32, 27, 24, 22, 26, 30, 28],
+        thermal: 0, thermalName: "Nominal",
+        memPressure: 0, memName: "Normal", memPct: 61, swapGB: "0.2",
+        swapIO: 0, swapHist: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        status: "", statusProblem: false
+      },
+      warn: {
+        clock: "2:20 PM",
+        gemini: { pct: 34, pacePos: 58, color: COL.amber, sub: "Ahead of pace • resets in 2h 54m", wkWarn: "" },
+        claude: { pct: 18, pacePos: 46, color: COL.red, sub: "Resets in 2h 18m", wkWarn: "Week 15%" },
+        cpu: 82, cpuHist: [48, 56, 65, 72, 79, 85, 81, 87, 83, 78, 84, 82],
+        thermal: 1, thermalName: "Moderate",
+        memPressure: 1, memName: "Warning", memPct: 86, swapGB: "5.4",
+        swapIO: 14.2, swapHist: [0, 1, 3, 5, 9, 7, 12, 18, 11, 9, 15, 14.2],
+        status: "", statusProblem: false
+      },
+      critical: {
+        clock: "2:20 PM",
+        gemini: { pct: 0, pacePos: 40, color: COL.red, sub: "Used up • resets in 2h 00m", wkWarn: "" },
+        claude: { pct: 58, pacePos: 50, color: COL.blue, sub: "Resets in 2h 30m", wkWarn: "" },
+        cpu: 94, cpuHist: [78, 85, 91, 95, 92, 96, 94, 98, 95, 93, 96, 94],
+        thermal: 2, thermalName: "Heavy",
+        memPressure: 2, memName: "Critical", memPct: 96, swapGB: "14.2",
+        swapIO: 164, swapHist: [18, 35, 64, 96, 140, 120, 175, 210, 152, 188, 172, 164],
+        status: "", statusProblem: false
+      },
+      stale: {
+        clock: "2:26 PM",
+        gemini: { pct: 84, pacePos: 72, color: COL.blue, sub: "Resets in 3h 30m", wkWarn: "", stale: true },
+        claude: { pct: 68, pacePos: 60, color: COL.blue, sub: "Resets in 2h 54m", wkWarn: "" },
+        cpu: 31, cpuHist: [22, 25, 28, 26, 30, 34, 29, 27, 32, 30, 33, 31],
+        thermal: 0, thermalName: "Nominal",
+        memPressure: 0, memName: "Normal", memPct: 62, swapGB: "0.2",
+        swapIO: 0, swapHist: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        status: "", statusProblem: false
+      },
+      disconnected: {
+        clock: "2:26 PM",
+        gemini: { pct: 84, pacePos: 72, color: COL.blue, sub: "Resets in 3h 30m", wkWarn: "", stale: true },
+        claude: { pct: 68, pacePos: 60, color: COL.blue, sub: "Resets in 2h 54m", wkWarn: "", stale: true },
+        cpu: 31, cpuHist: [22, 25, 28, 26, 30, 34, 29, 27, 32, 30, 33, 31],
+        thermal: 0, thermalName: "Nominal",
+        memPressure: 0, memName: "Normal", memPct: 62, swapGB: "0.2",
+        swapIO: 0, swapHist: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        status: "Mac disconnected", statusProblem: true
+      }
+    };
+
+    const GEMINI_LOGO = `<svg width="26" height="26" viewBox="0 0 28 28"><defs><linearGradient id="ag" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4285F4"/><stop offset="100%" stop-color="#A855F7"/></linearGradient></defs><path d="M14 2 C15 9 19 13 26 14 C19 15 15 19 14 26 C13 19 9 15 2 14 C9 13 13 9 14 2Z" fill="url(#ag)"/></svg>`;
+    const CLAUDE_LOGO = `<svg width="26" height="26" viewBox="0 0 28 28"><circle cx="14" cy="14" r="11" fill="#D97757"/><path d="M14 7v14M7 14h14M9.2 9.2l9.6 9.6M18.8 9.2l-9.6 9.6" stroke="#1C1C1E" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+
+    let currentKey = "calm";
+    let state = clone(PRESETS.calm);
+    let timer = null;
+
+    function clone(p) { return { ...p, cpuHist: [...p.cpuHist], swapHist: [...p.swapHist] }; }
+    function cpuCol(s) { return s.thermal >= 2 ? COL.red : (s.thermal === 1 || s.cpu >= 80 ? COL.amber : (s.cpu >= 50 ? COL.blue : COL.green)); }
+    function thCol(t) { return t >= 2 ? COL.red : (t === 1 ? COL.amber : COL.green); }
+    function mpCol(m) { return m >= 2 ? COL.red : (m === 1 ? COL.amber : COL.green); }
+    function swapNorm(mbps) { return mbps <= 0.05 ? 0 : Math.min(1, Math.log2(mbps + 1) / Math.log2(257)); }
+    function fmtIO(v) { return v < 0.1 ? "0 MB/s" : (v < 10 ? `${v.toFixed(1)} MB/s` : `${Math.round(v)} MB/s`); }
+
+    function spark(normVals, color, id, w = 174, h = 38) {
+      const pad = 3;
+      const uh = h - pad * 2;
+      const pts = normVals.map((v, i) => {
+        const x = (i / (normVals.length - 1)) * w;
+        const y = h - pad - Math.max(0, Math.min(1, v)) * uh;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      const fill = `0,${h - pad} ${pts} ${w},${h - pad}`;
+      const lastY = h - pad - Math.max(0, Math.min(1, normVals[normVals.length - 1])) * uh;
+      return `
+        <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="overflow-visible block">
+          <defs>
+            <linearGradient id="fg-${id}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${color}" stop-opacity="0.32" />
+              <stop offset="100%" stop-color="${color}" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          <line x1="0" y1="${h - pad}" x2="${w}" y2="${h - pad}" stroke="#2C2C2E" stroke-width="1" />
+          <polygon points="${fill}" fill="url(#fg-${id})" />
+          <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="${w}" cy="${lastY.toFixed(1)}" r="3" fill="${color}" />
+        </svg>
+      `;
+    }
+
+    function aiCard(d, logo, y) {
+      const subHTML = d.wkWarn
+        ? `<span style="color:${COL.amber};font-weight:600;">${d.wkWarn}</span> • ${d.sub}`
+        : d.sub;
+      const opa = d.stale ? 0.4 : 1;
+      return `
+        <div class="am-card absolute" style="left:24px;top:${y}px;width:432px;height:92px;padding:10px 24px;opacity:${opa};">
+          <div class="flex items-center justify-between">
+            <div style="font-size:30px;font-weight:700;line-height:1;letter-spacing:-0.02em;">${d.pct}%</div>
+            <div>${logo}</div>
+          </div>
+          <div class="am-track mt-2.5" style="width:384px;height:12px;">
+            <div style="width:${d.pct}%;height:100%;background:${d.color};border-radius:999px;box-shadow:0 0 14px ${d.color}88;"></div>
+            <div style="position:absolute;top:-4px;left:calc(${d.pacePos}% - 1.5px);width:3px;height:20px;background:#ffffffcc;border-radius:2px;"></div>
+          </div>
+          <div style="font-size:14px;color:#98989F;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${subHTML}</div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const s = state;
+      const cC = cpuCol(s), tC = thCol(s.thermal), mC = mpCol(s.memPressure);
+      const cpuN = s.cpuHist.map(v => v / 100), swN = s.swapHist.map(swapNorm);
+
+      document.getElementById("screen").innerHTML = `
+        <!-- Header Clock -->
+        <div class="absolute inset-x-0 text-center" style="top:18px;font-size:42px;font-weight:600;letter-spacing:-0.02em;line-height:1;">${s.clock}</div>
+
+        <!-- Current-style AI Cards -->
+        ${aiCard(s.gemini, GEMINI_LOGO, 80)}
+        ${aiCard(s.claude, CLAUDE_LOGO, 182)}
+
+        <!-- Left Bottom Bubble: CPU (B3-B full-bleed sparkline backdrop) -->
+        <div class="am-card absolute overflow-hidden flex flex-col justify-between"
+             style="left:24px;top:286px;width:210px;height:138px;padding:12px 18px;border:2px solid ${s.thermal >= 1 ? tC + '88' : 'transparent'};">
+          <div class="absolute bottom-0 left-0 right-0 opacity-75 pointer-events-none">${spark(cpuN, cC, "fcpu", 210, 96)}</div>
+          <div class="relative flex items-center justify-between">
+            <span style="font-size:13px;font-weight:600;color:#98989F;letter-spacing:0.04em;">CPU</span>
+            <span class="am-pill" style="background:${s.thermal ? tC + '35' : '#2C2C2E'};color:${tC};">${s.thermalName}</span>
+          </div>
+          <div class="relative" style="font-size:44px;font-weight:700;line-height:1;letter-spacing:-0.02em;color:#fff;">${s.cpu}%</div>
+          <div class="relative h-4"></div>
+        </div>
+
+        <!-- Right Bottom Bubble: Memory (B3-B full-bleed sparkline backdrop) -->
+        <div class="am-card absolute overflow-hidden flex flex-col justify-between"
+             style="left:246px;top:286px;width:210px;height:138px;padding:12px 18px;border:2px solid ${s.memPressure >= 1 ? mC + '88' : 'transparent'};">
+          <div class="absolute bottom-0 left-0 right-0 opacity-75 pointer-events-none">${spark(swN, mC, "fmem", 210, 96)}</div>
+          <div class="relative flex items-center justify-between">
+            <span style="font-size:13px;font-weight:600;color:#98989F;letter-spacing:0.04em;">MEMORY</span>
+            <span style="font-size:13px;font-weight:600;color:#E5E5EA;">${s.memPct}%</span>
+          </div>
+          <div class="relative" style="font-size:32px;font-weight:700;line-height:1.05;color:${mC};">${s.memName}</div>
+          <div class="relative flex items-center justify-between" style="font-size:13px;font-weight:600;">
+            <span style="color:${s.swapIO >= 1 ? '#fff' : '#E5E5EA'};">${fmtIO(s.swapIO)}</span>
+            ${s.memPressure >= 1 ? `<span style="color:#E5E5EA;">Swap ${s.swapGB}G</span>` : ''}
+          </div>
+        </div>
+
+        <!-- Footer (blank when healthy; amber on problem) -->
+        <div class="absolute inset-x-0 text-center" style="bottom:18px;font-size:17px;color:${s.statusProblem ? COL.amber : '#98989F'};">${s.status}</div>
+      `;
+    }
+
+    function selectPreset(key) {
+      currentKey = key;
+      state = clone(PRESETS[key]);
+      document.querySelectorAll("#presets button").forEach((b) => {
+        const active = b.dataset.preset === key;
+        b.style.background = active ? "var(--primary)" : "var(--card)";
+        b.style.color = active ? "var(--primary-foreground)" : "var(--foreground)";
+        b.style.borderColor = active ? "var(--primary)" : "var(--border)";
+      });
+      render();
+    }
+
+    function tick() {
+      const base = PRESETS[currentKey];
+      state.cpu = Math.max(2, Math.min(100, base.cpu + Math.round((Math.random() - 0.5) * 10)));
+      state.cpuHist.shift(); state.cpuHist.push(state.cpu);
+      let io = base.swapIO > 0 ? Math.max(0, base.swapIO * (0.65 + Math.random() * 0.7)) : 0;
+      state.swapIO = io;
+      state.swapHist.shift(); state.swapHist.push(io);
+      render();
+    }
+
+    document.querySelectorAll("#presets button").forEach(b => b.addEventListener("click", () => selectPreset(b.dataset.preset)));
+    const liveBtn = document.getElementById("live-toggle");
+    liveBtn.addEventListener("click", () => {
+      if (timer) {
+        clearInterval(timer); timer = null;
+        liveBtn.textContent = "▶ Live 1 Hz Sim";
+        liveBtn.style.background = "var(--card)"; liveBtn.style.color = "var(--foreground)";
+      } else {
+        timer = setInterval(tick, 1000);
+        liveBtn.textContent = "⏸ Pause 1 Hz Sim";
+        liveBtn.style.background = "var(--primary)"; liveBtn.style.color = "var(--primary-foreground)";
+      }
+    });
+    selectPreset("calm");
+  </script>
+</body>
+</html>
