@@ -9,6 +9,7 @@
 #include "orientation.h"
 #include "protocol.h"
 #include "reading.h"
+#include "system.h"
 
 using namespace aimeter;
 
@@ -322,6 +323,110 @@ void test_a_press_wakes_the_panel_for_a_while() {
   TEST_ASSERT_FALSE(wrap.update(kOffAfterQuietMs));
 }
 
+void test_system_metrics_protocol_example_and_clamping() {
+  Reading r;
+  char error[64], source[kMaxSourceBytes];
+  Clock clock;
+  SystemMetrics sys;
+  std::string example =
+      R"({"c":54000,"h":12,"m":{"cp":26,"cpu":82,"io":142,"mp":1,"pct":86,"sw":54,"th":1,"tot":360,"u":308},"v":1})";
+  TEST_ASSERT_EQUAL(int(Message::System),
+                    int(parseMessage(example.data(), example.size(), r, error, sizeof error, clock, source,
+                                     sizeof source, nullptr, &sys)));
+  TEST_ASSERT_EQUAL(82, sys.cpu);
+  TEST_ASSERT_EQUAL(1, sys.thermal);
+  TEST_ASSERT_EQUAL(1, sys.memPressure);
+  TEST_ASSERT_EQUAL(142, sys.swapIoTenths);
+  TEST_ASSERT_EQUAL(308, sys.memUsedTenths);
+  TEST_ASSERT_EQUAL(360, sys.memTotalTenths);
+  TEST_ASSERT_EQUAL(86, sys.memPercent);
+  TEST_ASSERT_EQUAL(54, sys.swapUsedTenths);
+  TEST_ASSERT_EQUAL(26, sys.compressedPercent);
+  TEST_ASSERT_EQUAL(54000, clock.secondsOfDay);
+  TEST_ASSERT_TRUE(clock.twelveHour);
+
+  // Out-of-range values are clamped.
+  std::string clamped =
+      R"({"m":{"cp":-10,"cpu":150,"io":70000,"mp":5,"pct":120,"sw":-2,"th":9,"tot":-5,"u":-1},"v":1})";
+  TEST_ASSERT_EQUAL(int(Message::System),
+                    int(parseMessage(clamped.data(), clamped.size(), r, error, sizeof error, clock, source,
+                                     sizeof source, nullptr, &sys)));
+  TEST_ASSERT_EQUAL(100, sys.cpu);
+  TEST_ASSERT_EQUAL(4, sys.thermal);
+  TEST_ASSERT_EQUAL(2, sys.memPressure);
+  TEST_ASSERT_EQUAL(65535, sys.swapIoTenths);
+  TEST_ASSERT_EQUAL(0, sys.memUsedTenths);
+  TEST_ASSERT_EQUAL(0, sys.memTotalTenths);
+  TEST_ASSERT_EQUAL(100, sys.memPercent);
+  TEST_ASSERT_EQUAL(0, sys.swapUsedTenths);
+  TEST_ASSERT_EQUAL(0, sys.compressedPercent);
+
+  // Missing or non-int "cpu" is invalid.
+  std::string emptyM = R"({"m":{},"v":1})";
+  TEST_ASSERT_EQUAL(int(Message::Invalid),
+                    int(parseMessage(emptyM.data(), emptyM.size(), r, error, sizeof error, clock, source,
+                                     sizeof source, nullptr, &sys)));
+  std::string badCpu = R"({"m":{"cpu":"high"},"v":1})";
+  TEST_ASSERT_EQUAL(int(Message::Invalid),
+                    int(parseMessage(badCpu.data(), badCpu.size(), r, error, sizeof error, clock, source,
+                                     sizeof source, nullptr, &sys)));
+}
+
+void test_system_history_formatting_and_tints() {
+  // Log-scaled Swap I/O
+  TEST_ASSERT_EQUAL(0, swapIoPercent(0));
+  TEST_ASSERT_TRUE(swapIoPercent(1) >= 1);
+  TEST_ASSERT_INT_WITHIN(1, 12, swapIoPercent(10));   // 1 MB/s
+  TEST_ASSERT_INT_WITHIN(1, 43, swapIoPercent(100));  // 10 MB/s
+  TEST_ASSERT_INT_WITHIN(1, 75, swapIoPercent(640));  // 64 MB/s
+  TEST_ASSERT_EQUAL(100, swapIoPercent(2560));        // 256 MB/s
+  TEST_ASSERT_EQUAL(100, swapIoPercent(5000));
+
+  // Labels & tints
+  TEST_ASSERT_EQUAL_STRING("Nominal", thermalName(0));
+  TEST_ASSERT_EQUAL_STRING("Heavy", thermalName(2));
+  TEST_ASSERT_EQUAL_STRING("Normal", memPressureName(0));
+  TEST_ASSERT_EQUAL_STRING("Critical", memPressureName(2));
+  TEST_ASSERT_EQUAL(int(SystemTint::Green), int(cpuTint(20, 0)));
+  TEST_ASSERT_EQUAL(int(SystemTint::Blue), int(cpuTint(60, 0)));
+  TEST_ASSERT_EQUAL(int(SystemTint::Amber), int(cpuTint(85, 0)));
+  TEST_ASSERT_EQUAL(int(SystemTint::Amber), int(cpuTint(20, 1)));
+  TEST_ASSERT_EQUAL(int(SystemTint::Red), int(cpuTint(20, 2)));
+  TEST_ASSERT_EQUAL(int(SystemTint::Red), int(memPressureTint(2)));
+
+  // Formatting
+  char buf[24];
+  formatTenths(308, true, buf, sizeof buf);
+  TEST_ASSERT_EQUAL_STRING("30.8", buf);
+  formatTenths(360, true, buf, sizeof buf);
+  TEST_ASSERT_EQUAL_STRING("36", buf);
+  formatTenths(360, false, buf, sizeof buf);
+  TEST_ASSERT_EQUAL_STRING("36.0", buf);
+
+  formatSwapIo(0, buf, sizeof buf);
+  TEST_ASSERT_EQUAL_STRING("0 MB/s", buf);
+  formatSwapIo(42, buf, sizeof buf);
+  TEST_ASSERT_EQUAL_STRING("4.2 MB/s", buf);
+  formatSwapIo(142, buf, sizeof buf);
+  TEST_ASSERT_EQUAL_STRING("14 MB/s", buf);
+  formatSwapIo(1646, buf, sizeof buf);
+  TEST_ASSERT_EQUAL_STRING("165 MB/s", buf);
+
+  // Ring buffer wraps cleanly after kSystemHistoryLen (120) samples
+  SystemHistory h;
+  for (int i = 0; i < kSystemHistoryLen + 5; i++) {
+    SystemMetrics m;
+    m.cpu = static_cast<uint8_t>(i % 100);
+    m.swapIoTenths = static_cast<uint16_t>(i * 10);
+    h.push(m);
+  }
+  TEST_ASSERT_EQUAL(kSystemHistoryLen, h.count());
+  TEST_ASSERT_EQUAL(5, h.cpuAt(0));
+  TEST_ASSERT_EQUAL((kSystemHistoryLen + 4) % 100, h.cpuAt(kSystemHistoryLen - 1));
+  TEST_ASSERT_EQUAL(0, h.cpuAt(-1));
+  TEST_ASSERT_EQUAL(0, h.cpuAt(kSystemHistoryLen));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parses_the_protocol_example);
@@ -342,5 +447,7 @@ int main() {
   RUN_TEST(test_screens_step_and_wrap);
   RUN_TEST(test_panel_turns_off_without_messages);
   RUN_TEST(test_a_press_wakes_the_panel_for_a_while);
+  RUN_TEST(test_system_metrics_protocol_example_and_clamping);
+  RUN_TEST(test_system_history_formatting_and_tints);
   return UNITY_END();
 }

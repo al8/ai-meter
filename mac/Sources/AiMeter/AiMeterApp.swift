@@ -11,6 +11,7 @@ struct AiMeterApp: App {
     private let display: DisplayLink
     private let store: UsageStore
     private let brightness: BrightnessFollower
+    private let system: SystemFollower
     private let loginItem = LoginItem()
 
     init() {
@@ -22,8 +23,10 @@ struct AiMeterApp: App {
         display = DisplayLink()
         store = UsageStore(display: display)
         brightness = BrightnessFollower(display: display)
+        system = SystemFollower(display: display)
         display.start()
         brightness.start()
+        system.start()
     }
 
     var body: some Scene {

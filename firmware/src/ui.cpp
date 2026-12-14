@@ -58,8 +58,30 @@ struct Summary {
 
 constexpr int kMaxScreens = 8;
 Screen screens[kMaxScreens];
-int screenCount = 0;  // source screens; the summary comes before them
+int screenCount = 0;  // source screens; summary and system come before them
 Summary summary;
+
+struct SystemScreen {
+  lv_obj_t* root;
+  lv_obj_t* clock;
+  lv_obj_t* cpuCard;
+  lv_obj_t* cpuPercent;
+  lv_obj_t* cpuChart;
+  lv_chart_series_t* cpuSeries;
+  lv_obj_t* thermalPill;
+  lv_obj_t* thermalLabel;
+  lv_obj_t* memCard;
+  lv_obj_t* memUsage;
+  lv_obj_t* memPressure;
+  lv_obj_t* swapIo;
+  lv_obj_t* swapChart;
+  lv_chart_series_t* swapSeries;
+  lv_obj_t* swapUsed;
+  lv_obj_t* compressed;
+  lv_obj_t* status;
+};
+
+SystemScreen systemScreen;
 int shown = -1;  // as ui_show_screen numbers them
 
 // How long a screen takes to slide in when - or + is pressed.
@@ -268,10 +290,135 @@ void makeSummary() {
   summary.status = makeStatus(summary.root);
 }
 
+lv_color_t systemTintColor(aimeter::SystemTint t) {
+  switch (t) {
+    case aimeter::SystemTint::Blue: return kBlue;
+    case aimeter::SystemTint::Amber: return kAmber;
+    case aimeter::SystemTint::Red: return kRed;
+    default: return kGreen;
+  }
+}
+
+lv_obj_t* makeSparkline(lv_obj_t* parent, int x, int y, int w, int h, bool midline, lv_chart_series_t** seriesOut) {
+  lv_obj_t* chart = lv_chart_create(parent);
+  lv_obj_set_pos(chart, x, y);
+  lv_obj_set_size(chart, w, h);
+  lv_chart_set_type(chart, LV_CHART_TYPE_LINE);
+  lv_chart_set_point_count(chart, aimeter::kSystemHistoryLen);
+  lv_chart_set_range(chart, LV_CHART_AXIS_PRIMARY_Y, 0, 100);
+  lv_chart_set_div_line_count(chart, midline ? 3 : 0, 0);
+  lv_chart_set_update_mode(chart, LV_CHART_UPDATE_MODE_SHIFT);
+  lv_obj_set_style_bg_opa(chart, LV_OPA_TRANSP, LV_PART_MAIN);
+  lv_obj_set_style_border_width(chart, 0, LV_PART_MAIN);
+  lv_obj_set_style_pad_all(chart, 0, LV_PART_MAIN);
+  lv_obj_set_style_line_color(chart, kTrack, LV_PART_MAIN);
+  lv_obj_set_style_line_width(chart, 1, LV_PART_MAIN);
+  lv_obj_set_style_line_width(chart, 3, LV_PART_ITEMS);
+  lv_obj_set_style_size(chart, 0, LV_PART_INDICATOR);  // smooth line, no dots
+  lv_obj_clear_flag(chart, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_clear_flag(chart, LV_OBJ_FLAG_CLICKABLE);
+  *seriesOut = lv_chart_add_series(chart, kGreen, LV_CHART_AXIS_PRIMARY_Y);
+  lv_chart_set_all_value(chart, *seriesOut, LV_CHART_POINT_NONE);
+  return chart;
+}
+
+void makeSystemScreen() {
+  constexpr int kSparkX = kCardWidth - kCardPad - 192;  // 216: aligns both 192 px sparklines
+  constexpr int kSparkW = 192;
+
+  systemScreen.root = makeRoot();
+
+  lv_obj_t* header = makeRow(systemScreen.root, 18);
+  lv_obj_align(header, LV_ALIGN_TOP_MID, 0, 22);
+  makePill(header, "Mac");
+  systemScreen.clock = makeLabel(header, &lv_font_montserrat_48, kText);
+
+  // --- Top Card: CPU Utilization + 2m Sparkline + Thermal ---
+  lv_obj_t* cpuBox = makeBox(systemScreen.root);
+  systemScreen.cpuCard = cpuBox;
+  lv_obj_set_size(cpuBox, kCardWidth, kCardHeight);
+  lv_obj_set_pos(cpuBox, kMargin, kFirstCardY);
+  lv_obj_set_style_bg_color(cpuBox, kCard, 0);
+  lv_obj_set_style_bg_opa(cpuBox, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(cpuBox, 28, 0);
+  lv_obj_set_style_border_width(cpuBox, 2, 0);
+  lv_obj_set_style_border_opa(cpuBox, LV_OPA_TRANSP, 0);
+
+  lv_obj_t* cpuTitle = makeLabel(cpuBox, &lv_font_montserrat_16, kSecondary);
+  lv_label_set_text(cpuTitle, "CPU");
+  lv_obj_set_pos(cpuTitle, kCardPad, 14);
+
+  systemScreen.cpuPercent = makeLabel(cpuBox, &lv_font_montserrat_48, kText);
+  lv_label_set_text(systemScreen.cpuPercent, "--%");
+  lv_obj_set_pos(systemScreen.cpuPercent, kCardPad, 36);
+
+  systemScreen.cpuChart = makeSparkline(cpuBox, kSparkX, 18, kSparkW, 68, true, &systemScreen.cpuSeries);
+
+  systemScreen.thermalPill = makeBox(cpuBox);
+  lv_obj_set_size(systemScreen.thermalPill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+  lv_obj_set_style_bg_color(systemScreen.thermalPill, kPill, 0);
+  lv_obj_set_style_bg_opa(systemScreen.thermalPill, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(systemScreen.thermalPill, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_pad_hor(systemScreen.thermalPill, 14, 0);
+  lv_obj_set_style_pad_ver(systemScreen.thermalPill, 5, 0);
+  lv_obj_set_pos(systemScreen.thermalPill, kCardPad, 104);
+  systemScreen.thermalLabel = makeLabel(systemScreen.thermalPill, &lv_font_montserrat_16, kGreen);
+  lv_label_set_text(systemScreen.thermalLabel, "Thermal: --");
+
+  lv_obj_t* windowLabel = makeLabel(cpuBox, &lv_font_montserrat_16, kSecondary);
+  lv_label_set_text(windowLabel, "Last 2m");
+  lv_obj_align(windowLabel, LV_ALIGN_BOTTOM_RIGHT, -kCardPad, -18);
+
+  // --- Bottom Card: Memory Pressure + Swap I/O 2m Sparkline ---
+  lv_obj_t* memBox = makeBox(systemScreen.root);
+  systemScreen.memCard = memBox;
+  lv_obj_set_size(memBox, kCardWidth, kCardHeight);
+  lv_obj_set_pos(memBox, kMargin, kSecondCardY);
+  lv_obj_set_style_bg_color(memBox, kCard, 0);
+  lv_obj_set_style_bg_opa(memBox, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(memBox, 28, 0);
+  lv_obj_set_style_border_width(memBox, 2, 0);
+  lv_obj_set_style_border_opa(memBox, LV_OPA_TRANSP, 0);
+
+  lv_obj_t* memTitle = makeLabel(memBox, &lv_font_montserrat_16, kSecondary);
+  lv_label_set_text(memTitle, "MEMORY");
+  lv_obj_set_pos(memTitle, kCardPad, 14);
+
+  systemScreen.memUsage = makeLabel(memBox, &lv_font_montserrat_16, kSecondary);
+  lv_label_set_recolor(systemScreen.memUsage, true);
+  lv_label_set_text(systemScreen.memUsage, "--/-- GB");
+  lv_obj_align(systemScreen.memUsage, LV_ALIGN_TOP_RIGHT, -kCardPad, 14);
+
+  systemScreen.memPressure = makeLabel(memBox, &lv_font_montserrat_28, kText);
+  lv_label_set_text(systemScreen.memPressure, "--");
+  lv_obj_set_pos(systemScreen.memPressure, kCardPad, 40);
+
+  systemScreen.swapIo = makeLabel(memBox, &lv_font_montserrat_16, kSecondary);
+  lv_label_set_recolor(systemScreen.swapIo, true);
+  lv_label_set_text(systemScreen.swapIo, "Swap I/O  •  #E5E5EA --#");
+  lv_obj_set_pos(systemScreen.swapIo, kCardPad, 78);
+
+  systemScreen.swapChart = makeSparkline(memBox, kSparkX, 38, kSparkW, 56, false, &systemScreen.swapSeries);
+
+  systemScreen.swapUsed = makeLabel(memBox, &lv_font_montserrat_16, kSecondary);
+  lv_label_set_recolor(systemScreen.swapUsed, true);
+  lv_label_set_text(systemScreen.swapUsed, "Swap #E5E5EA --#");
+  lv_obj_set_pos(systemScreen.swapUsed, kCardPad, 112);
+
+  systemScreen.compressed = makeLabel(memBox, &lv_font_montserrat_16, kSecondary);
+  lv_label_set_recolor(systemScreen.compressed, true);
+  lv_label_set_text(systemScreen.compressed, "Compressed #E5E5EA --#");
+  lv_obj_align(systemScreen.compressed, LV_ALIGN_BOTTOM_RIGHT, -kCardPad, -16);
+
+  systemScreen.status = makeStatus(systemScreen.root);
+}
+
 bool validSource(int source) { return source >= 0 && source < screenCount; }
 
 lv_obj_t* rootOf(int screen) {
-  return screen == kSummaryScreen ? summary.root : screens[screen - 1].root;
+  if (screen == kSummaryScreen) return summary.root;
+  if (screen == kSystemScreen) return systemScreen.root;
+  return screens[screen - kFirstSourceScreen].root;
 }
 
 }  // namespace
@@ -280,9 +427,10 @@ void ui_begin() {
   screenCount = kSourceCount < kMaxScreens ? kSourceCount : kMaxScreens;
   for (int i = 0; i < screenCount; i++) screens[i] = makeScreen(*kSources[i]);
   makeSummary();
+  makeSystemScreen();
 }
 
-int ui_screen_count() { return screenCount + 1; }
+int ui_screen_count() { return screenCount + kFirstSourceScreen; }
 
 void ui_show(int source, const aimeter::Reading& reading, uint32_t nowMs) {
   if (!validSource(source)) return;
@@ -303,9 +451,97 @@ void ui_show(int source, const aimeter::Reading& reading, uint32_t nowMs) {
   if (onSummary) showCard(*onSummary, &fiveHour);
 }
 
+void ui_show_system(const aimeter::SystemMetrics* metrics, const aimeter::SystemHistory& history) {
+  if (!metrics) {
+    lv_label_set_text(systemScreen.cpuPercent, "--%");
+    lv_label_set_text(systemScreen.thermalLabel, "Thermal: --");
+    lv_obj_set_style_text_color(systemScreen.thermalLabel, kSecondary, 0);
+    lv_obj_set_style_bg_color(systemScreen.thermalPill, kPill, 0);
+    lv_obj_set_style_border_opa(systemScreen.cpuCard, LV_OPA_TRANSP, 0);
+    lv_label_set_text(systemScreen.memUsage, "--/-- GB");
+    lv_label_set_text(systemScreen.memPressure, "--");
+    lv_obj_set_style_text_color(systemScreen.memPressure, kSecondary, 0);
+    lv_label_set_text(systemScreen.swapIo, "Swap I/O  •  #E5E5EA --#");
+    lv_label_set_text(systemScreen.swapUsed, "Swap #E5E5EA --#");
+    lv_label_set_text(systemScreen.compressed, "Compressed #E5E5EA --#");
+    lv_obj_set_style_border_opa(systemScreen.memCard, LV_OPA_TRANSP, 0);
+    lv_chart_set_all_value(systemScreen.cpuChart, systemScreen.cpuSeries, LV_CHART_POINT_NONE);
+    lv_chart_set_all_value(systemScreen.swapChart, systemScreen.swapSeries, LV_CHART_POINT_NONE);
+    return;
+  }
+
+  char buf[64];
+  snprintf(buf, sizeof buf, "%u%%", unsigned(metrics->cpu));
+  lv_label_set_text(systemScreen.cpuPercent, buf);
+
+  lv_color_t cpuCol = systemTintColor(aimeter::cpuTint(metrics->cpu, metrics->thermal));
+  lv_color_t thCol = systemTintColor(aimeter::thermalTint(metrics->thermal));
+  lv_color_t mpCol = systemTintColor(aimeter::memPressureTint(metrics->memPressure));
+
+  snprintf(buf, sizeof buf, "Thermal: %s", aimeter::thermalName(metrics->thermal));
+  lv_label_set_text(systemScreen.thermalLabel, buf);
+  lv_obj_set_style_text_color(systemScreen.thermalLabel, thCol, 0);
+  if (metrics->thermal >= 1) {
+    lv_obj_set_style_bg_color(systemScreen.thermalPill, lv_color_mix(thCol, kCard, 48), 0);
+    lv_obj_set_style_border_color(systemScreen.cpuCard, thCol, 0);
+    lv_obj_set_style_border_opa(systemScreen.cpuCard, LV_OPA_60, 0);
+  } else {
+    lv_obj_set_style_bg_color(systemScreen.thermalPill, kPill, 0);
+    lv_obj_set_style_border_opa(systemScreen.cpuCard, LV_OPA_TRANSP, 0);
+  }
+
+  char usedStr[16], totStr[16], swapStr[16], ioStr[20];
+  aimeter::formatTenths(metrics->memUsedTenths, false, usedStr, sizeof usedStr);
+  aimeter::formatTenths(metrics->memTotalTenths, true, totStr, sizeof totStr);
+  aimeter::formatTenths(metrics->swapUsedTenths, false, swapStr, sizeof swapStr);
+  aimeter::formatSwapIo(metrics->swapIoTenths, ioStr, sizeof ioStr);
+
+  snprintf(buf, sizeof buf, "%s/%s GB  •  #E5E5EA %u%%#", usedStr, totStr, unsigned(metrics->memPercent));
+  lv_label_set_text(systemScreen.memUsage, buf);
+
+  lv_label_set_text(systemScreen.memPressure, aimeter::memPressureName(metrics->memPressure));
+  lv_obj_set_style_text_color(systemScreen.memPressure, mpCol, 0);
+
+  const char* ioHex = metrics->swapIoTenths >= 10 ? "FFFFFF" : "E5E5EA";
+  snprintf(buf, sizeof buf, "Swap I/O  •  #%s %s#", ioHex, ioStr);
+  lv_label_set_text(systemScreen.swapIo, buf);
+
+  snprintf(buf, sizeof buf, "Swap #E5E5EA %s GB#", swapStr);
+  lv_label_set_text(systemScreen.swapUsed, buf);
+  snprintf(buf, sizeof buf, "Compressed #E5E5EA %u%%#", unsigned(metrics->compressedPercent));
+  lv_label_set_text(systemScreen.compressed, buf);
+
+  if (metrics->memPressure >= 1) {
+    lv_obj_set_style_border_color(systemScreen.memCard, mpCol, 0);
+    lv_obj_set_style_border_opa(systemScreen.memCard, LV_OPA_60, 0);
+  } else {
+    lv_obj_set_style_border_opa(systemScreen.memCard, LV_OPA_TRANSP, 0);
+  }
+
+  // Update both 2-minute sparklines right-aligned so earliest & latest align vertically.
+  lv_chart_set_series_color(systemScreen.cpuChart, systemScreen.cpuSeries, cpuCol);
+  lv_chart_set_series_color(systemScreen.swapChart, systemScreen.swapSeries, mpCol);
+
+  int n = history.count();
+  int pad = aimeter::kSystemHistoryLen - n;
+  for (int i = 0; i < aimeter::kSystemHistoryLen; i++) {
+    if (i < pad) {
+      lv_chart_set_value_by_id(systemScreen.cpuChart, systemScreen.cpuSeries, i, LV_CHART_POINT_NONE);
+      lv_chart_set_value_by_id(systemScreen.swapChart, systemScreen.swapSeries, i, LV_CHART_POINT_NONE);
+    } else {
+      int idx = i - pad;
+      lv_chart_set_value_by_id(systemScreen.cpuChart, systemScreen.cpuSeries, i, history.cpuAt(idx));
+      lv_chart_set_value_by_id(systemScreen.swapChart, systemScreen.swapSeries, i, history.swapIoAt(idx));
+    }
+  }
+  lv_chart_refresh(systemScreen.cpuChart);
+  lv_chart_refresh(systemScreen.swapChart);
+}
+
 void ui_set_clock(const char* text) {
   for (int i = 0; i < screenCount; i++) lv_label_set_text(screens[i].clock, text);
   lv_label_set_text(summary.clock, text);
+  lv_label_set_text(systemScreen.clock, text);
 }
 
 namespace {
@@ -320,6 +556,8 @@ void ui_set_status(int source, const char* text, bool problem) {
 }
 
 void ui_set_summary_status(const char* text, bool problem) { setStatus(summary.status, text, problem); }
+
+void ui_set_system_status(const char* text, bool problem) { setStatus(systemScreen.status, text, problem); }
 
 namespace {
 lv_obj_t* flashBox = nullptr;

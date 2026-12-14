@@ -101,6 +101,32 @@ The display maps it onto its own range on an exponential curve, `0` being
 off, and ignores it while set to a fixed level. The Mac always sends `0`
 and `1000`, however small the change to them. A display with older firmware ignores the message.
 
+### System metrics
+
+For the display's Mac system screen (CPU, thermal pressure, memory pressure,
+and swap activity), the Mac sends one message per second while connected:
+
+```json
+{"c":54000,"h":12,"m":{"cp":26,"cpu":82,"io":142,"mp":1,"pct":86,"sw":54,"th":1,"tot":360,"u":308},"v":1}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `m` | System metrics object. |
+| `cpu` | Total CPU utilization, `0` to `100` (percent). |
+| `th` | macOS thermal pressure level: `0` nominal, `1` moderate, `2` heavy, `3` trapping, `4` sleeping. |
+| `mp` | macOS memory pressure level: `0` normal, `1` warning, `2` critical. |
+| `io` | Combined swap I/O rate (`swapins + swapouts`), in tenths of a MB/s (`142` = `14.2 MB/s`). |
+| `u` | RAM used, in tenths of a GB (`308` = `30.8 GB`). |
+| `tot` | Total physical RAM, in tenths of a GB (`360` = `36.0 GB`). |
+| `pct` | RAM used percentage, `0` to `100`. |
+| `sw` | Swap used, in tenths of a GB (`54` = `5.4 GB`). |
+| `cp` | Compressed memory as a percentage of total RAM, `0` to `100`. |
+| `c`, `h` | Optional, as in a reading. |
+
+The display keeps a 2-minute (120-sample) rolling history of `cpu` and `io`
+for its sparklines. A display with older firmware ignores the message.
+
 ### The time
 
 The display has no clock of its own worth trusting, so the Mac sends its

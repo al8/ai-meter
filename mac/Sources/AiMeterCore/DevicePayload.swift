@@ -7,6 +7,7 @@ import Foundation
 /// {"c":54000,"g":[{"b":[{"r":912,"t":192,"w":300},…],"n":"Gemini"},…],"h":12,"v":1}
 /// {"c":54000,"e":"agy usage timed out","h":12,"v":1}
 /// {"l":562,"v":1}
+/// {"c":54000,"h":12,"m":{"cp":26,"cpu":82,"io":142,"mp":1,"pct":86,"sw":54,"th":1,"tot":360,"u":308},"v":1}
 /// ```
 ///
 /// `c` and `h` set the display's clock; both are optional. `s` says which
@@ -49,6 +50,35 @@ public enum DevicePayload {
     /// The Mac screen's brightness, 0...1, for a display set to follow it.
     public static func brightness(_ level: Double) -> Data {
         encode(WireBrightness(v: version, l: brightnessThousandths(level)))
+    }
+
+    /// Mac system metrics (CPU, thermal pressure, memory pressure, swap I/O).
+    public static func system(_ metrics: SystemMetrics, clock: DeviceClock? = nil) -> Data {
+        encode(WireSystem(
+            v: version,
+            m: WireSystemMetrics(
+                cpu: clamp(metrics.cpuPercent, 0...100),
+                th: clamp(metrics.thermalLevel, 0...4),
+                mp: clamp(metrics.memoryPressure, 0...2),
+                io: tenths(metrics.swapIOMegabytesPerSec),
+                u: tenths(metrics.memoryUsedGB),
+                tot: tenths(metrics.memoryTotalGB),
+                pct: clamp(metrics.memoryPercent, 0...100),
+                sw: tenths(metrics.swapUsedGB),
+                cp: clamp(metrics.compressedPercent, 0...100)
+            ),
+            c: clock?.secondsSinceMidnight,
+            h: clock?.hourCycle
+        ))
+    }
+
+    static func clamp(_ value: Int, _ range: ClosedRange<Int>) -> Int {
+        min(max(value, range.lowerBound), range.upperBound)
+    }
+
+    static func tenths(_ value: Double) -> Int {
+        guard value.isFinite else { return 0 }
+        return clamp(Int((value * 10).rounded()), 0...65535)
     }
 
     static func brightnessThousandths(_ level: Double) -> Int {
@@ -97,6 +127,47 @@ public enum DevicePayload {
     struct WireBucket: Encodable, Equatable { let w: Int; let r: Int; let t: Int }
     struct WireBrightness: Encodable { let v: Int; let l: Int }
     struct WireFailure: Encodable { let v: Int; let e: String; let c: Int?; let h: Int?; let s: String? }
+    struct WireSystem: Encodable { let v: Int; let m: WireSystemMetrics; let c: Int?; let h: Int? }
+    struct WireSystemMetrics: Encodable {
+        let cpu: Int; let th: Int; let mp: Int; let io: Int
+        let u: Int; let tot: Int; let pct: Int; let sw: Int; let cp: Int
+    }
+}
+
+/// A point-in-time snapshot of Mac CPU, thermal, and memory metrics for the
+/// display's system screen (docs/protocol.md).
+public struct SystemMetrics: Equatable, Sendable {
+    public let cpuPercent: Int
+    public let thermalLevel: Int
+    public let memoryPressure: Int
+    public let swapIOMegabytesPerSec: Double
+    public let memoryUsedGB: Double
+    public let memoryTotalGB: Double
+    public let memoryPercent: Int
+    public let swapUsedGB: Double
+    public let compressedPercent: Int
+
+    public init(
+        cpuPercent: Int,
+        thermalLevel: Int,
+        memoryPressure: Int,
+        swapIOMegabytesPerSec: Double,
+        memoryUsedGB: Double,
+        memoryTotalGB: Double,
+        memoryPercent: Int,
+        swapUsedGB: Double,
+        compressedPercent: Int
+    ) {
+        self.cpuPercent = cpuPercent
+        self.thermalLevel = thermalLevel
+        self.memoryPressure = memoryPressure
+        self.swapIOMegabytesPerSec = swapIOMegabytesPerSec
+        self.memoryUsedGB = memoryUsedGB
+        self.memoryTotalGB = memoryTotalGB
+        self.memoryPercent = memoryPercent
+        self.swapUsedGB = swapUsedGB
+        self.compressedPercent = compressedPercent
+    }
 }
 
 /// The local time for the display's clock: seconds since midnight, and

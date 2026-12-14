@@ -107,4 +107,57 @@ import Testing
         #expect(DevicePayload.truncated("ab😀cd", toBytes: 6) == "ab😀")
         #expect(DevicePayload.truncated("short", toBytes: 23) == "short")
     }
+
+    @Test func encodesSystemMetricsProtocolExample() {
+        let metrics = SystemMetrics(
+            cpuPercent: 82,
+            thermalLevel: 1,
+            memoryPressure: 1,
+            swapIOMegabytesPerSec: 14.2,
+            memoryUsedGB: 30.8,
+            memoryTotalGB: 36.0,
+            memoryPercent: 86,
+            swapUsedGB: 5.4,
+            compressedPercent: 26
+        )
+        let clock = DeviceClock(secondsSinceMidnight: 15 * 3600, hourCycle: 12)
+        let data = DevicePayload.system(metrics, clock: clock)
+        #expect(data.count <= DevicePayload.maxBytes)
+        #expect(json(data) ==
+            #"{"c":54000,"h":12,"m":{"cp":26,"cpu":82,"io":142,"mp":1,"pct":86,"sw":54,"th":1,"tot":360,"u":308},"v":1}"#)
+
+        let withoutClock = DevicePayload.system(metrics)
+        #expect(json(withoutClock) ==
+            #"{"m":{"cp":26,"cpu":82,"io":142,"mp":1,"pct":86,"sw":54,"th":1,"tot":360,"u":308},"v":1}"#)
+    }
+
+    @Test func systemMetricsClampsOutOfRangeAndNonFinite() {
+        let high = SystemMetrics(
+            cpuPercent: 150,
+            thermalLevel: 9,
+            memoryPressure: 5,
+            swapIOMegabytesPerSec: 99999.9,
+            memoryUsedGB: .infinity,
+            memoryTotalGB: .nan,
+            memoryPercent: 200,
+            swapUsedGB: -3.5,
+            compressedPercent: -10
+        )
+        #expect(json(DevicePayload.system(high)) ==
+            #"{"m":{"cp":0,"cpu":100,"io":65535,"mp":2,"pct":100,"sw":0,"th":4,"tot":0,"u":0},"v":1}"#)
+
+        let low = SystemMetrics(
+            cpuPercent: -5,
+            thermalLevel: -1,
+            memoryPressure: -2,
+            swapIOMegabytesPerSec: -0.4,
+            memoryUsedGB: 0,
+            memoryTotalGB: 0,
+            memoryPercent: -1,
+            swapUsedGB: 0,
+            compressedPercent: 120
+        )
+        #expect(json(DevicePayload.system(low)) ==
+            #"{"m":{"cp":100,"cpu":0,"io":0,"mp":0,"pct":0,"sw":0,"th":0,"tot":0,"u":0},"v":1}"#)
+    }
 }

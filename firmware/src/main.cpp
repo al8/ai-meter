@@ -19,6 +19,7 @@
 #include "protocol.h"
 #include "reading.h"
 #include "sources.h"
+#include "system.h"
 #include "ui.h"
 
 namespace {
@@ -38,6 +39,18 @@ SourceState sources[kMaxSources];
 int sourceCount = 0;
 int shownScreen = kSummaryScreen;  // as ui_show_screen numbers them
 char summaryStatus[80] = "";
+
+struct SystemState {
+  aimeter::SystemMetrics metrics;
+  aimeter::SystemHistory history;
+  bool everHeard = false;
+  uint32_t lastMessageMs = 0;
+  char status[64] = "";
+  bool problem = false;
+};
+
+SystemState systemState;
+constexpr uint32_t kSystemStaleAfterMs = 10000;  // 1 Hz updates: stale after 10 s
 
 bool everConnected = false;
 aimeter::Clock clock;  // the time of day, as the Mac last sent it
@@ -69,7 +82,9 @@ int savedScreen() {
 }
 
 const char* screenName(int screen) {
-  return screen == kSummaryScreen ? "Summary" : kSources[screen - 1]->name;
+  if (screen == kSummaryScreen) return "Summary";
+  if (screen == kSystemScreen) return "System";
+  return kSources[screen - kFirstSourceScreen]->name;
 }
 
 void saveScreen(int screen) {
@@ -145,10 +160,35 @@ void updateSummaryStatus() {
   }
 }
 
+void updateSystemStatus(uint32_t now) {
+  char next[sizeof systemState.status];
+  bool problem = true;
+
+  if (!ble_connected()) {
+    snprintf(next, sizeof next, everConnected ? "Mac disconnected" : "Waiting for the Mac");
+  } else if (!systemState.everHeard) {
+    snprintf(next, sizeof next, "Connected  ·  waiting for metrics");
+  } else if (now - systemState.lastMessageMs > kSystemStaleAfterMs) {
+    uint32_t ageMs = now - systemState.lastMessageMs;
+    if (ageMs < 60000) snprintf(next, sizeof next, "No update for %us", unsigned(ageMs / 1000));
+    else minutesText(ageMs, "No update for ", "", next, sizeof next);
+  } else {
+    problem = false;
+    snprintf(next, sizeof next, "Updated just now");
+  }
+
+  if (strcmp(next, systemState.status) != 0 || problem != systemState.problem) {
+    strcpy(systemState.status, next);
+    systemState.problem = problem;
+    ui_set_system_status(systemState.status, problem);
+  }
+}
+
 void updateStatuses(uint32_t now) {
   everConnected |= ble_connected();
   for (int i = 0; i < sourceCount; i++) updateStatus(i, now);
   updateSummaryStatus();
+  updateSystemStatus(now);
 }
 
 void takeMessages(uint32_t now) {
@@ -160,8 +200,9 @@ void takeMessages(uint32_t now) {
     aimeter::Clock incoming;
     char key[aimeter::kMaxSourceBytes];
     int macBrightness = -1;
+    aimeter::SystemMetrics incomingSys;
     aimeter::Message kind = aimeter::parseMessage(message, length, next, error, sizeof error, incoming, key, sizeof key,
-                                          &macBrightness);
+                                          &macBrightness, &incomingSys);
     if (kind == aimeter::Message::Invalid) {
       Serial.printf("aimeter: ignored a message that isn't a v1 reading (%u bytes)\n", unsigned(length));
       continue;
@@ -176,6 +217,15 @@ void takeMessages(uint32_t now) {
     if (incoming.secondsOfDay >= 0) {
       clock = incoming;
       clock.setAtMs = now;
+    }
+    if (kind == aimeter::Message::System) {
+      systemState.metrics = incomingSys;
+      systemState.everHeard = true;
+      systemState.lastMessageMs = now;
+      systemState.history.push(incomingSys);
+      ui_show_system(&systemState.metrics, systemState.history);
+      updateSystemStatus(now);
+      continue;
     }
     int i = sourceIndexFor(key);
     if (i < 0 || i >= sourceCount) {
@@ -240,6 +290,7 @@ void setup() {
   ui_begin();
   uint32_t now = millis();
   for (int i = 0; i < sourceCount; i++) ui_show(i, sources[i].reading, now);
+  ui_show_system(nullptr, systemState.history);
   updateStatuses(now);
   shownScreen = savedScreen();
   ui_show_screen(shownScreen, 0);

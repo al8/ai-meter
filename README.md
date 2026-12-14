@@ -21,9 +21,11 @@ whether the desk display is connected.
 
 The desk display is a Waveshare ESP32-C6-Touch-AMOLED-2.16 running this
 repo's firmware. The Mac app sends it each reading over Bluetooth LE. It
-starts on a summary of both 5-hour limits, then has a screen for Antigravity
-(Gemini's limits) and one for Claude Code; the - and + buttons switch
-between them. Each shows the time, the limits as cards, and the state of the
+starts on a summary of both 5-hour limits, followed by a Mac system screen
+(CPU utilization + 2-minute sparkline + thermal pressure, and memory pressure
++ 2-minute Swap I/O sparkline + RAM/swap/compressed usage), then a screen for
+Antigravity (Gemini's limits) and one for Claude Code; the - and + buttons
+switch between them. Each shows the time, the cards, and the state of the
 link to the Mac.
 
 ## Requirements

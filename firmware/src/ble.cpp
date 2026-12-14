@@ -19,7 +19,7 @@ std::atomic<bool> connected{false};
 // Messages handed from the Bluetooth task to loop(), oldest first. The Mac
 // may write one per source back to back (when it reconnects, say), so
 // there's room for a few; when full, the oldest is dropped.
-constexpr int kInboxSlots = 4;
+constexpr int kInboxSlots = 8;
 portMUX_TYPE inboxLock = portMUX_INITIALIZER_UNLOCKED;
 char inbox[kInboxSlots][aimeter::kMaxMessageBytes];
 size_t inboxLength[kInboxSlots];
