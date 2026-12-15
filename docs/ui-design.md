@@ -25,7 +25,7 @@ Living design reference for the **480×480 Waveshare ESP32-C6-Touch-AMOLED-2.16*
 - **Surfaces:** Card `#161619` (`kCard`, radius `22 px`), track `#2C2C32` (`kTrack`), pill `#242429` (`kPill`).
 - **Text hierarchy:** Primary `#FFFFFF` (`kText`), bright value `#E5E5EA` (used for emphasized secondary numbers like RAM `%` and Swap I/O `0 MB/s`), secondary `#8E8E93` (`kSecondary`).
 - **Semantic tints:** Blue `#3B82F6` (`kBlue`), Green `#30D158` (`kGreen`), Amber `#FF9F0A` (`kAmber`), Red `#FF453A` (`kRed`).
-- **Fonts:** Built-in LVGL Montserrat (`48`, `28`, `20`, `16`).
+- **Fonts:** Built-in LVGL Montserrat (`48`, `36`, `28`, `22`, `20`, `16`).
 
 ---
 
@@ -34,9 +34,9 @@ Living design reference for the **480×480 Waveshare ESP32-C6-Touch-AMOLED-2.16*
 Top-to-bottom layout:
 1. **Clock:** Centered 48 pt white time at `y = 18`.
 2. **Two compact AI cards** (`432×92`, at `y = 80` and `y = 182`, `makeSummaryAiCard`):
-   - Keeps the same visual grammar as full AI cards: 28 pt `%` left, real source logo (`kSources[i]->logo`, 48×44) scaled via `lv_img_set_zoom(img, 160)` top-right, full-width `12 px` glowing bar + `3×20 px` pace marker, and 16 pt reset line underneath.
-   - **Conditional Weekly warning:** Only surfaced when `weekly.remaining < 0.25f` or `weekly.remaining < fiveHour.remaining`, prepended in amber as `#FF9F0A Week XX%#  •  <resets>`.
-   - **Stale dimming:** When a source's reading is > 5 minutes old (`kSummaryAiStaleMs = 5 * 60 * 1000`), the AI card dims to `LV_OPA_40` (returns to `LV_OPA_COVER` when fresh or `--%`).
+   - Clean 2-row layout: `36 pt %` left (`x = 24`), `22 pt` bright `#C7C7CC` reset / conditional amber `Week XX% •` text right beside it (`x = 126`, `244 px` wide), real source logo (`kSources[i]->logo`, 48×44, `zoom = 160`) top-right, over a slim full-width `8 px` glowing bar + `3×16 px` pace marker (`y = 66`).
+   - **Conditional Weekly warning:** Only surfaced when `weekly.remaining < 0.25f` or `weekly.remaining < fiveHour.remaining`, prepended in amber as `#FF9F0A Week XX%# • <dur>`.
+   - **Stale dimming:** When a source's reading is > 5 minutes old (`kSummaryAiStaleMs = 5 * 60 * 1000`), the AI card dims to `LV_OPA_40` (returns to `LV_OPA_COVER` when fresh).
 3. **Two side-by-side System bubbles** (`210×138`, at `y = 286`, `12 px` gap):
    - **Left — CPU (`x = 24`):** `"CPU"` title top-left, thermal pill top-right, 48 pt `%` left, full-bleed `210×96` bottom-aligned 2-minute (120-point) `lv_chart` sparkline backdrop (no `"2m"` label). Colored 2 px border when thermal is above Nominal.
    - **Right — Memory (`x = 246`):** `"MEMORY"` title top-left, bright `#E5E5EA` RAM `%` top-right, 28 pt pressure word (`Normal`/`Warning`/`Critical`), bottom-left Swap I/O (`0 MB/s` in `#E5E5EA`, `#FFFFFF` when active ≥ 1 MB/s), bottom-right conditional `Swap X.XG` shown **only** when `memPressure >= 1` (Warning/Critical), over a full-bleed `210×96` bottom-aligned 2-minute log-scaled Swap I/O sparkline backdrop. Colored 2 px border on Warning/Critical.

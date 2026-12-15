@@ -75,7 +75,7 @@
         <h2 class="text-sm font-semibold text-[var(--foreground)]">Exact 480×480 LVGL Layout Budget</h2>
         <ul class="space-y-1.5">
           <li><strong class="text-[var(--foreground)]">Header (y = 18..68):</strong> Centered 48 pt clock (matches other screens, drops the <code>5-hour</code> pill since Summary now covers AI + Mac).</li>
-          <li><strong class="text-[var(--foreground)]">AI Card 1 &amp; 2 (432×92 each, y = 80 &amp; 182):</strong> Preserves the exact current Summary card grammar—big left <code>%</code>, source logo top-right, full-width <code>384×12</code> glowing bar + vertical pace marker, and <code>16 pt</code> reset line (prefixed with amber <code>Week XX% •</code> only when weekly quota is low). Dims to <code>40%</code> opacity (<code>LV_OPA_40</code>) when &gt; 5 minutes stale.</li>
+          <li><strong class="text-[var(--foreground)]">AI Card 1 &amp; 2 (432×92 each, y = 80 &amp; 182):</strong> Slimmer <code>384×8</code> glowing bar + vertical pace marker frees up the top row for bigger hero text—<code>36 pt %</code> left, <code>24 pt</code> reset / conditional amber <code>Week XX% •</code> text right beside it, and the source logo top-right. Dims to <code>40%</code> opacity (<code>LV_OPA_40</code>) when &gt; 5 minutes stale.</li>
           <li><strong class="text-[var(--foreground)]">CPU &amp; Memory Bubbles (210×138 each, y = 286, B3-B style):</strong> Full-bleed 2-minute sparkline runs subtly across the lower half of each bubble, giving room for larger hero text (<code>48 pt</code> CPU %, <code>28 pt</code> Memory Pressure), with the Thermal pill top-right on CPU and RAM <code>%</code> top-right + <code>Swap I/O</code> bottom-left + conditional <code>Swap X.XG</code> bottom-right (on Warning/Critical) on Memory.</li>
           <li><strong class="text-[var(--foreground)]">Footer (y = 442):</strong> Blank when healthy (no <code>"Updated ..."</code> line—stale AI cards dim instead); shows amber 20 pt status only on BLE disconnect or source errors.</li>
         </ul>
@@ -99,8 +99,8 @@
       },
       warn: {
         clock: "2:20 PM",
-        gemini: { pct: 34, pacePos: 58, color: COL.amber, sub: "Ahead of pace • resets in 2h 54m", wkWarn: "" },
-        claude: { pct: 18, pacePos: 46, color: COL.red, sub: "Resets in 2h 18m", wkWarn: "Week 15%" },
+        gemini: { pct: 34, pacePos: 58, color: COL.amber, sub: "Ahead • 2h 54m", wkWarn: "" },
+        claude: { pct: 18, pacePos: 46, color: COL.red, sub: "2h 18m", wkWarn: "Week 15%" },
         cpu: 82, cpuHist: [48, 56, 65, 72, 79, 85, 81, 87, 83, 78, 84, 82],
         thermal: 1, thermalName: "Moderate",
         memPressure: 1, memName: "Warning", memPct: 86, swapGB: "5.4",
@@ -109,7 +109,7 @@
       },
       critical: {
         clock: "2:20 PM",
-        gemini: { pct: 0, pacePos: 40, color: COL.red, sub: "Used up • resets in 2h 00m", wkWarn: "" },
+        gemini: { pct: 0, pacePos: 40, color: COL.red, sub: "Used up • 2h 00m", wkWarn: "" },
         claude: { pct: 58, pacePos: 50, color: COL.blue, sub: "Resets in 2h 30m", wkWarn: "" },
         cpu: 94, cpuHist: [78, 85, 91, 95, 92, 96, 94, 98, 95, 93, 96, 94],
         thermal: 2, thermalName: "Heavy",
@@ -186,16 +186,18 @@
         : d.sub;
       const opa = d.stale ? 0.4 : 1;
       return `
-        <div class="am-card absolute" style="left:24px;top:${y}px;width:432px;height:92px;padding:10px 24px;opacity:${opa};">
-          <div class="flex items-center justify-between">
-            <div style="font-size:30px;font-weight:700;line-height:1;letter-spacing:-0.02em;">${d.pct}%</div>
-            <div>${logo}</div>
+        <div class="am-card absolute flex flex-col justify-between" style="left:24px;top:${y}px;width:432px;height:92px;padding:14px 24px 16px;opacity:${opa};">
+          <div class="flex items-center justify-between gap-2.5">
+            <div class="flex items-baseline gap-3 min-w-0">
+              <div style="font-size:38px;font-weight:700;line-height:1;letter-spacing:-0.02em;flex-shrink:0;">${d.pct}%</div>
+              <div style="font-size:22px;color:#C7C7CC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${subHTML}</div>
+            </div>
+            <div class="shrink-0">${logo}</div>
           </div>
-          <div class="am-track mt-2.5" style="width:384px;height:12px;">
-            <div style="width:${d.pct}%;height:100%;background:${d.color};border-radius:999px;box-shadow:0 0 14px ${d.color}88;"></div>
-            <div style="position:absolute;top:-4px;left:calc(${d.pacePos}% - 1.5px);width:3px;height:20px;background:#ffffffcc;border-radius:2px;"></div>
+          <div class="am-track" style="width:384px;height:8px;">
+            <div style="width:${d.pct}%;height:100%;background:${d.color};border-radius:999px;box-shadow:0 0 12px ${d.color}88;"></div>
+            <div style="position:absolute;top:-4px;left:calc(${d.pacePos}% - 1.5px);width:3px;height:16px;background:#ffffffcc;border-radius:2px;"></div>
           </div>
-          <div style="font-size:14px;color:#98989F;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${subHTML}</div>
         </div>
       `;
     }

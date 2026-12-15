@@ -193,7 +193,7 @@ Card makeCard(lv_obj_t* screen, int y, const char* label, const lv_img_dsc_t* lo
 // bar + pace marker, reset / conditional Week % line).
 Card makeSummaryAiCard(lv_obj_t* screen, int y, const lv_img_dsc_t* logo, lv_color_t color) {
   constexpr int kCompactH = 92;
-  constexpr int kCompactBarH = 12;
+  constexpr int kCompactBarH = 8;
   Card c;
   c.color = color;
   c.box = makeBox(screen);
@@ -203,18 +203,24 @@ Card makeSummaryAiCard(lv_obj_t* screen, int y, const lv_img_dsc_t* logo, lv_col
   lv_obj_set_style_bg_opa(c.box, LV_OPA_COVER, 0);
   lv_obj_set_style_radius(c.box, 22, 0);
 
-  c.percent = makeLabel(c.box, &lv_font_montserrat_28, kText);
-  lv_obj_set_pos(c.percent, kCardPad, 10);
+  c.percent = makeLabel(c.box, &lv_font_montserrat_36, kText);
+  lv_obj_set_pos(c.percent, kCardPad, 14);
+
+  c.resets = makeLabel(c.box, &lv_font_montserrat_22, lv_color_hex(0xC7C7CC));
+  lv_label_set_recolor(c.resets, true);
+  lv_label_set_long_mode(c.resets, LV_LABEL_LONG_DOT);
+  lv_obj_set_width(c.resets, 244);
+  lv_obj_set_pos(c.resets, 126, 22);
 
   lv_obj_t* img = lv_img_create(c.box);
   lv_img_set_src(img, logo);
   lv_img_set_zoom(img, 160);  // ~62.5% of 48x44 -> ~30x28 px
   lv_img_set_antialias(img, true);
-  lv_obj_align(img, LV_ALIGN_TOP_RIGHT, -18, 2);
+  lv_obj_align(img, LV_ALIGN_TOP_RIGHT, -18, 8);
 
   c.bar = lv_bar_create(c.box);
   lv_obj_set_size(c.bar, kBarWidth, kCompactBarH);
-  lv_obj_set_pos(c.bar, kCardPad, 48);
+  lv_obj_set_pos(c.bar, kCardPad, 66);
   lv_bar_set_range(c.bar, 0, 1000);
   lv_obj_set_style_bg_color(c.bar, kTrack, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(c.bar, LV_OPA_COVER, LV_PART_MAIN);
@@ -231,11 +237,6 @@ Card makeSummaryAiCard(lv_obj_t* screen, int y, const lv_img_dsc_t* logo, lv_col
   lv_obj_set_style_bg_opa(c.paceMark, LV_OPA_80, 0);
   lv_obj_set_style_radius(c.paceMark, 2, 0);
 
-  c.resets = makeLabel(c.box, &lv_font_montserrat_16, kSecondary);
-  lv_label_set_recolor(c.resets, true);
-  lv_label_set_long_mode(c.resets, LV_LABEL_LONG_DOT);
-  lv_obj_set_width(c.resets, kBarWidth);
-  lv_obj_set_pos(c.resets, kCardPad, 66);
   return c;
 }
 
@@ -342,22 +343,43 @@ void showSummaryCard(Card& c, const aimeter::Bucket* fiveHour, const aimeter::Bu
   showCard(c, fiveHour);
   lv_obj_set_style_opa(c.box, stale ? LV_OPA_40 : LV_OPA_COVER, 0);
   if (!fiveHour || !fiveHour->present) return;
-  // Re-centre the compact 20 px pace marker on the 12 px bar.
+  // Re-centre the compact 22 px pace marker on the 14 px bar.
   if (!lv_obj_has_flag(c.paceMark, LV_OBJ_FLAG_HIDDEN)) {
     lv_obj_set_y(c.paceMark, -4);
   }
-  // Surface weekly quota only when it is low (< 25%) or tighter than 5-hour.
-  if (weekly && weekly->present &&
-      (weekly->remaining < 0.25f || weekly->remaining < fiveHour->remaining)) {
+  // Compact 20 pt inline detail next to the percentage.
+  aimeter::Pace p = aimeter::pace(*fiveHour);
+  char dur[16] = "";
+  if (fiveHour->resetMinutes >= 0) aimeter::formatDuration(fiveHour->resetMinutes, dur, sizeof dur);
+  bool showWk = weekly && weekly->present &&
+                (weekly->remaining < 0.25f || weekly->remaining < fiveHour->remaining);
+  char sub[64] = "";
+  switch (p) {
+    case aimeter::Pace::NotStarted:
+      snprintf(sub, sizeof sub, "Not started");
+      break;
+    case aimeter::Pace::Exhausted:
+      if (dur[0]) snprintf(sub, sizeof sub, "Used up • %s", dur);
+      else snprintf(sub, sizeof sub, "Used up");
+      break;
+    case aimeter::Pace::Ahead:
+      if (dur[0]) snprintf(sub, sizeof sub, "Ahead • %s", dur);
+      else snprintf(sub, sizeof sub, "Ahead");
+      break;
+    case aimeter::Pace::OnPace:
+      if (dur[0]) snprintf(sub, sizeof sub, showWk ? "%s" : "Resets in %s", dur);
+      break;
+    case aimeter::Pace::Unknown:
+      break;
+  }
+  if (showWk) {
     char wkPct[8], combined[80];
     aimeter::formatPercent(weekly->remaining, wkPct, sizeof wkPct);
-    const char* existing = lv_label_get_text(c.resets);
-    if (existing && existing[0]) {
-      snprintf(combined, sizeof combined, "#FF9F0A Week %s#  •  %s", wkPct, existing);
-    } else {
-      snprintf(combined, sizeof combined, "#FF9F0A Week %s#", wkPct);
-    }
+    if (sub[0]) snprintf(combined, sizeof combined, "#FF9F0A Week %s# • %s", wkPct, sub);
+    else snprintf(combined, sizeof combined, "#FF9F0A Week %s#", wkPct);
     lv_label_set_text(c.resets, combined);
+  } else {
+    lv_label_set_text(c.resets, sub);
   }
 }
 
