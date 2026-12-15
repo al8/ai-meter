@@ -1,0 +1,72 @@
+import Foundation
+import Testing
+@testable import AiMeterCore
+
+/// The CPU and Memory rules must match `firmware/src/system.cpp`; the
+/// expected values here are what the firmware produces for the same input.
+@Suite struct SystemReadingTests {
+    @Test func names() {
+        #expect([-1, 0, 1, 2, 3, 4, 7].map(SystemReading.thermalName)
+            == ["Nominal", "Nominal", "Moderate", "Heavy", "Trapping", "Sleeping", "Sleeping"])
+        #expect([-1, 0, 1, 2, 5].map(SystemReading.memoryPressureName)
+            == ["Normal", "Normal", "Warning", "Critical", "Critical"])
+    }
+
+    @Test func cpuTint() {
+        #expect(SystemReading.cpuTint(cpu: 49, thermal: 0) == .green)
+        #expect(SystemReading.cpuTint(cpu: 50, thermal: 0) == .blue)
+        #expect(SystemReading.cpuTint(cpu: 79, thermal: 0) == .blue)
+        #expect(SystemReading.cpuTint(cpu: 80, thermal: 0) == .amber)
+        #expect(SystemReading.cpuTint(cpu: 10, thermal: 1) == .amber)
+        #expect(SystemReading.cpuTint(cpu: 10, thermal: 2) == .red)
+        #expect(SystemReading.cpuTint(cpu: 100, thermal: 3) == .red)
+    }
+
+    @Test func pressureTints() {
+        #expect([0, 1, 2, 3].map(SystemReading.thermalTint) == [.green, .amber, .red, .red])
+        #expect([0, 1, 2, 3].map(SystemReading.memoryPressureTint) == [.green, .amber, .red, .red])
+    }
+
+    @Test func swapIOText() {
+        #expect(SystemReading.swapIO(0) == "0 MB/s")
+        #expect(SystemReading.swapIO(0.04) == "0 MB/s")
+        #expect(SystemReading.swapIO(0.05) == "0.1 MB/s")
+        #expect(SystemReading.swapIO(4.2) == "4.2 MB/s")
+        #expect(SystemReading.swapIO(9.94) == "9.9 MB/s")
+        #expect(SystemReading.swapIO(9.96) == "10 MB/s")
+        #expect(SystemReading.swapIO(10) == "10 MB/s")
+        #expect(SystemReading.swapIO(163.6) == "164 MB/s")
+        #expect(SystemReading.swapIO(-3) == "0 MB/s")
+        #expect(SystemReading.swapIO(.nan) == "0 MB/s")
+    }
+
+    @Test func swapIOLogScale() {
+        #expect(SystemReading.swapIOPercent(0) == 0)
+        #expect(SystemReading.swapIOPercent(0.1) == 2)
+        #expect(SystemReading.swapIOPercent(1) == 12)
+        #expect(SystemReading.swapIOPercent(10) == 43)
+        #expect(SystemReading.swapIOPercent(64) == 75)
+        #expect(SystemReading.swapIOPercent(256) == 100)
+        #expect(SystemReading.swapIOPercent(10_000) == 100)
+    }
+
+    @Test func historyKeepsTheLastSamplesOldestFirst() {
+        var history = SystemHistory(capacity: 3)
+        #expect(history.cpu.isEmpty && history.swapIO.isEmpty)
+        for (cpu, swap) in [(10, 0.0), (20, 1.0), (130, 10.0), (-5, 64.0), (40, 256.0)] {
+            history.push(metrics(cpu: cpu, swap: swap))
+        }
+        #expect(history.cpu == [100, 0, 40])
+        #expect(history.swapIO == [43, 75, 100])
+        #expect(SystemHistory().capacity == SystemReading.historyLength)
+        #expect(SystemReading.historyLength == 120)
+    }
+
+    private func metrics(cpu: Int, swap: Double) -> SystemMetrics {
+        SystemMetrics(
+            cpuPercent: cpu, thermalLevel: 0, memoryPressure: 0,
+            swapIOMegabytesPerSec: swap, memoryUsedGB: 8, memoryTotalGB: 16,
+            memoryPercent: 50, swapUsedGB: 0, compressedPercent: 0
+        )
+    }
+}

@@ -55,6 +55,8 @@ Firmware (run from `firmware/`; `pio` isn't on PATH):
 - Keep the Mac and the display in step:
   - The pace, tint and formatting rules exist twice: `AiMeterCore`
     (`Usage.swift`, `Format.swift`) and `firmware/src/reading.cpp`.
+  - So do the CPU and Memory rules (names, tints, Swap I/O format and
+    log scale): `SystemReading.swift` and `firmware/src/system.cpp`.
   - The protocol example is tested on both sides; the Mac's
     `DevicePayloadTests` and the firmware's `test_main.cpp` must agree.
   - A protocol change also goes in `docs/protocol.md`.

@@ -11,6 +11,7 @@ struct AiMeterApp: App {
     private let display: DisplayLink
     private let store: UsageStore
     private let brightness: BrightnessFollower
+    private let monitor: SystemMonitor
     private let system: SystemFollower
     private let loginItem = LoginItem()
 
@@ -23,15 +24,17 @@ struct AiMeterApp: App {
         display = DisplayLink()
         store = UsageStore(display: display)
         brightness = BrightnessFollower(display: display)
-        system = SystemFollower(display: display)
+        monitor = SystemMonitor()
+        system = SystemFollower(display: display, monitor: monitor)
         display.start()
         brightness.start()
         system.start()
+        monitor.start()
     }
 
     var body: some Scene {
         MenuBarExtra {
-            UsagePanel(store: store, loginItem: loginItem, display: display)
+            UsagePanel(store: store, loginItem: loginItem, display: display, monitor: monitor)
         } label: {
             MenuBarLabel(store: store)
         }

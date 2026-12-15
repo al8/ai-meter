@@ -11,8 +11,14 @@ enum Snapshot {
         // A polling store would already be refreshing, and this refresh
         // would return at once with no data.
         let store = UsageStore(polling: false)
+        // The sampler needs a moment after it's made for a real CPU %; the
+        // refresh gives it that, and two samples draw a line.
+        let monitor = SystemMonitor()
         await store.refresh()
-        let view = UsagePanel(store: store, loginItem: LoginItem())
+        monitor.tick()
+        try? await Task.sleep(for: .seconds(1))
+        monitor.tick()
+        let view = UsagePanel(store: store, loginItem: LoginItem(), monitor: monitor)
             .background(Color(nsColor: .windowBackgroundColor))
             .environment(\.colorScheme, NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light)
         let renderer = ImageRenderer(content: view)

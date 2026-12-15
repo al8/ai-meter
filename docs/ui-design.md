@@ -3,7 +3,7 @@
 Living design reference for the **480×480 Waveshare ESP32-C6-Touch-AMOLED-2.16** display (`firmware/src/ui.cpp`, `firmware/src/main.cpp`). Interactive browser playgrounds live in `docs/mockups/`:
 - `docs/mockups/summary-screen.html` — Summary screen (screen 0)
 - `docs/mockups/system-screen.html` — Mac System screen (screen 1)
-- `docs/mockups/menubar-popover.html` — macOS menu bar popover (Option C1, 4 consumption states)
+- `docs/mockups/menubar-popover.html` — macOS menu bar popover (Option C1, 4 consumption states, CPU & Memory bubbles)
 
 ---
 
@@ -74,6 +74,7 @@ Compact `340 px` wide popover (~55% shorter than the original ~700 px layout), p
 - **Two unified provider cards:** One **Antigravity** card (grouping **Gemini** and **Claude/GPT**) and one **Claude Code** card (dropping the redundant `"Plan"` sub-header).
 - **Segmented Antigravity switcher with inactive-tab alerts:** Native segmented tabs (`.subheadline`, `Gemini 75%` | `Claude/GPT 100%`) expand one pool at a time; any tab whose 5-hour or Weekly bucket is amber or red shows a `7 px` colored alert dot + tinted `%` so low quotas stay visible even when that tab is inactive.
 - **Side-by-side 5-hour & Weekly bars:** Two equal columns (`8 px` bar height + pace marker, `.caption` labels & details, `.subheadline` `%`) inside each card, using exact `AiMeterCore` tint rules (red when exhausted or `< 20%`, amber when ahead of pace or `< 50%`, else blue/green).
+- **CPU & Memory bubbles (Option A, below the cards — `SystemBubbles.swift`):** Two equal `90 pt` bubbles mirroring the display's Summary screen. CPU: `CPU` title, thermal pill, `22 pt` bold `%`. Memory: `MEMORY` title, RAM `%`, `16 pt` pressure word (tinted on Warning/Critical), Swap I/O, and `Swap X.XG` only on Warning/Critical. Each has a 2-minute sparkline (CPU %, log-scaled Swap I/O) in its own `22 pt` band along the bottom, so it never crosses the text; history is right-aligned, so a short one fills only the right part. Border tints (60%) on thermal above Nominal / pressure above Normal. Same rules as the firmware (`SystemReading.swift` ↔ `firmware/src/system.cpp`). Every value, word and sparkline has its own `.help()` tooltip (50 ms delay app-wide) saying what it is and what the current reading means. `SystemMonitor` samples once a second from launch and also feeds the display, so there's one sampler. Option B (a compact chip strip) stays in the mockup for reference.
 - **Compact copy & instant hover details:** Short 2-column detail strings (`Ahead · 2h 54m`, `Used up · 1h 42m`, `Not started`, or `2h 55m`, tinted on amber/red) with full explanations on bar hover; truncated model lists moved to an instant (`0.12s` fade) `.onHover` `.regularMaterial` overlay pill on `(i)`; compact `Format.age` timestamps (`just now`, `16s ago`, `2m ago`).
 
 ---
@@ -81,4 +82,3 @@ Compact `340 px` wide popover (~55% shorter than the original ~700 px layout), p
 ## Deferred Ideas (Future Iterations)
 
 - **Cross-screen pressure alert:** Subtle indicator on AI screens when Mac Thermal or Memory Pressure reaches Warning/Critical.
-- **Mac menu bar popover:** Optional compact CPU/Memory status row inside the macOS menu bar popover.

@@ -2,36 +2,27 @@ import AiMeterBLE
 import AiMeterCore
 import Foundation
 
-/// Sends Mac CPU, thermal pressure, memory pressure, and swap I/O metrics to
-/// the display once a second while Bluetooth is connected, for the display's
-/// system screen (docs/protocol.md).
+/// Sends each of `SystemMonitor`'s once-a-second samples (CPU, thermal
+/// pressure, memory pressure, swap I/O) to the display while Bluetooth is
+/// connected, for its Summary and System screens (docs/protocol.md).
 @MainActor
 final class SystemFollower {
     private let display: DisplayLink
-    private let sampler = SystemMetricsSampler()
-    private var task: Task<Void, Never>?
+    private let monitor: SystemMonitor
 
-    /// How often system metrics are sampled and sent.
-    static let interval: Duration = .seconds(1)
-
-    init(display: DisplayLink) {
+    init(display: DisplayLink, monitor: SystemMonitor) {
         self.display = display
+        self.monitor = monitor
     }
 
     func start() {
-        guard task == nil else { return }
-        task = Task { [weak self] in
-            while !Task.isCancelled {
-                self?.tick()
-                try? await Task.sleep(for: Self.interval)
-            }
+        monitor.onSample = { [weak self] metrics in
+            self?.send(metrics)
         }
     }
 
-    private func tick() {
+    private func send(_ metrics: SystemMetrics) {
         guard case .connected = display.state else { return }
-        let now = Date()
-        let metrics = sampler.sample()
-        display.send(DevicePayload.system(metrics, clock: .at(now)), slot: "system")
+        display.send(DevicePayload.system(metrics, clock: .at(Date())), slot: "system")
     }
 }

@@ -7,12 +7,15 @@ struct UsagePanel: View {
     let loginItem: LoginItem
     /// Nil in the snapshot, which doesn't touch Bluetooth.
     var display: DisplayLink? = nil
+    /// The Mac's CPU and Memory, shown as two bubbles under the cards.
+    var monitor: SystemMonitor? = nil
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             VStack(alignment: .leading, spacing: 10) {
                 header
                 content(now: context.date)
+                if let monitor { SystemBubbles(monitor: monitor) }
                 if let display { DisplayStatus(link: display) }
                 Divider()
                 FooterView(store: store, loginItem: loginItem)

@@ -154,6 +154,64 @@
       border-radius: 999px;
       flex-shrink: 0;
     }
+    /* --- System (CPU / Memory) proposals --- */
+    .ctl-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--border, rgba(0,0,0,0.15)); background: var(--card, #fff); }
+    .ctl-seg button { padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--muted-foreground, #5e5e64); }
+    .ctl-seg button.on { background: var(--primary, #1c1c1e); color: var(--primary-foreground, #fff); }
+    .vtip { position: relative; cursor: help; border-radius: 3px; }
+    .vtip:hover > .vt-target { text-decoration: underline dotted; text-underline-offset: 2px; text-decoration-color: var(--muted); }
+    .vtip > .tip-box {
+      display: none;
+      position: absolute;
+      left: -4px;
+      bottom: calc(100% + 6px);
+      z-index: 40;
+      width: 214px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: #1c1c1e;
+      color: #f5f5f7;
+      font-size: 10.5px;
+      font-weight: 400;
+      line-height: 1.45;
+      letter-spacing: 0;
+      text-align: left;
+      white-space: normal;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+    }
+    .vtip > .tip-box b { font-weight: 600; }
+    .vtip > .tip-box .tip-now { display: block; margin-top: 3px; color: #c7c7cc; }
+    .vtip.tip-right > .tip-box { left: auto; right: -4px; }
+    .vtip:hover > .tip-box { display: block; }
+    .sys-bubble {
+      position: relative;
+      height: 90px;
+      padding: 8px 10px 26px;
+      border-radius: 10px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .sys-bubble .spark-band { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; }
+    .sys-bubble .spark-clip { position: absolute; inset: 0; overflow: hidden; border-radius: 0 0 9px 9px; }
+    .spark-bg { display: block; width: 100%; height: 100%; }
+    .sys-title { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.03em; }
+    .sys-pill { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; }
+    .sys-chip {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 7px;
+      border-radius: 8px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: default;
+    }
     .quit-btn {
       background: var(--btn-bg);
       color: var(--text);
@@ -171,10 +229,21 @@
       <div>
         <h1 class="text-lg font-semibold tracking-tight">Option C1 — Consumption &amp; Alert States</h1>
         <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+          <strong>CPU &amp; Memory:</strong> <em>A, below the cards, was chosen and is built</em> (<code>SystemBubbles.swift</code>); B is kept for reference. A = two bubbles mirroring the desk display's Summary screen (2-minute sparkline backdrop, thermal pill, tinted border above Nominal/Normal); B = one compact row of two chips. Same tint rules as the display (thermal / memory pressure: Nominal/Normal green, Moderate/Warning amber, Heavy+/Critical red; CPU amber ≥ 80%). Hover any value, word, dot or graph for what it is and what the current reading means.<br />
           Uses exact <code>AiMeterCore</code> tint rules (&lt; 20% or exhausted = red; ahead of pace or &lt; 50% = amber; else blue/green). Tab percentages and a tiny alert dot tint automatically so low quotas stay visible even on the inactive tab.
         </p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs text-[var(--muted-foreground)]">CPU &amp; Memory:</span>
+        <div class="ctl-seg" id="sys-option">
+          <button data-opt="A" class="on">A · Bubbles</button>
+          <button data-opt="B">B · Strip</button>
+          <button data-opt="none">None</button>
+        </div>
+        <div class="ctl-seg" id="sys-pos">
+          <button data-pos="below" class="on">Below cards</button>
+          <button data-pos="above">Above cards</button>
+        </div>
         <button id="theme-toggle" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer">
           Switch to Dark Mode
         </button>
@@ -290,6 +359,173 @@
       }
     ];
 
+    // Mac system state paired with each scenario (same fields SystemMetricsSampler produces).
+    // cpuHist / swapHist: 2-minute history, oldest first (24 points ≈ one per 5 s for the mockup).
+    const SYS = {
+      healthy: {
+        note: "Mac idle: Nominal / Normal.",
+        cpu: 23, thermal: 0, memPressure: 0, ramUsed: 19.6, ramTotal: 32, memPct: 61,
+        swapIO: 0, swapGB: 0.2, compressed: 6,
+        cpuHist: [14, 18, 22, 17, 21, 26, 19, 16, 20, 24, 28, 22, 18, 15, 19, 23, 27, 21, 17, 20, 25, 22, 19, 23],
+        swapHist: Array(24).fill(0)
+      },
+      ahead: {
+        note: "Mac busy: CPU 82%, thermal Moderate (amber).",
+        cpu: 82, thermal: 1, memPressure: 0, ramUsed: 23.1, ramTotal: 32, memPct: 72,
+        swapIO: 0.4, swapGB: 0.6, compressed: 11,
+        cpuHist: [38, 44, 52, 61, 58, 66, 72, 69, 75, 81, 78, 84, 88, 85, 79, 83, 87, 90, 86, 81, 84, 88, 85, 82],
+        swapHist: [0, 0, 0, 0, 0, 0.2, 0, 0, 0, 0.5, 0.3, 0, 0, 0, 0.8, 0.4, 0, 0, 0, 0.2, 0.6, 0.3, 0.1, 0.4]
+      },
+      critical: {
+        note: "Mac struggling: thermal Heavy, memory Critical, swapping hard (red).",
+        cpu: 94, thermal: 2, memPressure: 2, ramUsed: 30.8, ramTotal: 32, memPct: 96,
+        swapIO: 164, swapGB: 14.2, compressed: 31,
+        cpuHist: [72, 78, 85, 91, 88, 95, 92, 96, 94, 98, 95, 93, 96, 97, 94, 92, 95, 98, 96, 93, 95, 97, 94, 94],
+        swapHist: [8, 18, 35, 52, 64, 96, 120, 140, 118, 175, 210, 182, 152, 188, 160, 172, 195, 168, 150, 176, 184, 170, 158, 164]
+      },
+      inactiveAlert: {
+        note: "Memory-only alert: pressure Warning with swap activity, CPU calm.",
+        cpu: 31, thermal: 0, memPressure: 1, ramUsed: 27.5, ramTotal: 32, memPct: 86,
+        swapIO: 14.2, swapGB: 5.4, compressed: 22,
+        cpuHist: [22, 25, 28, 26, 30, 34, 29, 27, 32, 30, 33, 31, 28, 26, 29, 33, 35, 30, 27, 29, 32, 34, 30, 31],
+        swapHist: [0, 0, 1, 2, 3, 5, 4, 7, 9, 7, 12, 18, 14, 11, 9, 13, 16, 15, 12, 10, 14, 17, 15, 14.2]
+      }
+    };
+    const THERMAL = ["Nominal", "Moderate", "Heavy", "Trapping"];
+    const PRESSURE = ["Normal", "Warning", "Critical"];
+    // Same tint rules as firmware/src/reading.cpp and docs/mockups/summary-screen.html.
+    function levelCol(l) { return l >= 2 ? "--red" : (l === 1 ? "--amber" : "--green"); }
+    function cpuCol(s) { return s.thermal >= 2 ? "--red" : (s.thermal === 1 || s.cpu >= 80 ? "--amber" : (s.cpu >= 50 ? "--blue" : "--green")); }
+    function swapNorm(mbps) { return mbps <= 0.05 ? 0 : Math.min(1, Math.log2(mbps + 1) / Math.log2(257)); }
+    function fmtIO(v) { return v < 0.1 ? "0 MB/s" : (v < 10 ? `${v.toFixed(1)} MB/s` : `${Math.round(v)} MB/s`); }
+
+    let sysOption = "A";
+    let sysPos = "below";
+    let sparkId = 0;
+
+    // Area sparkline that stretches to its container (full-bleed backdrop).
+    function spark(norm, colVar) {
+      const w = 100, h = 40, pad = 2, n = norm.length;
+      const pts = norm.map((v, i) => [(i / (n - 1)) * w, h - pad - v * (h - pad * 2)]);
+      const line = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(" ");
+      const id = `sg${sparkId++}`;
+      return `
+        <svg class="spark-bg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+          <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(${colVar})" stop-opacity="0.32"/>
+            <stop offset="100%" stop-color="var(${colVar})" stop-opacity="0.02"/>
+          </linearGradient></defs>
+          <path d="${line} L${w},${h} L0,${h} Z" fill="url(#${id})"/>
+          <path d="${line}" fill="none" stroke="var(${colVar})" stroke-width="1.4" stroke-opacity="0.8" vector-effect="non-scaling-stroke"/>
+        </svg>`;
+    }
+
+    // Per-value tooltip: what the value is, then what the current reading means.
+    function tip(content, title, body, now, right = false, style = "") {
+      return `<span class="vtip ${right ? "tip-right" : ""}" style="${style}"><span class="vt-target">${content}</span><span class="tip-box"><b>${title}</b><br/>${body}${now ? `<span class="tip-now">${now}</span>` : ""}</span></span>`;
+    }
+    const THERMAL_NOW = [
+      "Nominal: no heat limits, the CPU runs at full speed.",
+      "Moderate: the Mac is warm and macOS may start limiting CPU speed.",
+      "Heavy: the Mac is hot and macOS is slowing the CPU to cool it.",
+      "Trapping: very hot; macOS is throttling hard."
+    ];
+    const PRESSURE_NOW = [
+      "Normal: plenty of memory; nothing to do.",
+      "Warning: macOS is compressing and swapping memory to keep up; apps may slow down.",
+      "Critical: RAM is exhausted and the Mac is leaning on swap; quit something big."
+    ];
+    const T = {
+      cpuTitle: s => ["CPU", "Processor load across all cores, sampled once a second. The tint follows load and thermal pressure."],
+      cpuPct: s => ["CPU usage", "Share of all cores busy, averaged over the last second.",
+        s.cpu >= 80 ? `Now ${s.cpu}%: heavily loaded.` : s.cpu >= 50 ? `Now ${s.cpu}%: moderately busy.` : `Now ${s.cpu}%: light load.`],
+      thermal: s => ["Thermal pressure", "How hard macOS is managing heat. Anything above Nominal can slow the CPU.", THERMAL_NOW[s.thermal]],
+      cpuSpark: s => ["CPU, last 2 minutes", "One sample per second; oldest on the left, now on the right. Full height = 100%."],
+      memTitle: s => ["Memory", "RAM use and how hard macOS is working to free memory. The tint follows memory pressure."],
+      ramPct: s => ["RAM in use", "App memory + wired + compressed, as a share of installed RAM. Cached files don't count; macOS frees them on demand.",
+        `${s.ramUsed.toFixed(1)} of ${s.ramTotal} GB in use. Compressed: ${s.compressed}% of RAM.`],
+      pressure: s => ["Memory pressure", "macOS's own measure of memory strain. More telling than RAM %: a full RAM can still be Normal.", PRESSURE_NOW[s.memPressure]],
+      swapIO: s => ["Swap I/O", "Memory paged between RAM and the SSD each second (swap in + out).",
+        s.swapIO < 0.1 ? "Now 0 MB/s: everything fits in RAM." : s.swapIO < 10 ? `Now ${fmtIO(s.swapIO)}: light paging; usually unnoticeable.` : `Now ${fmtIO(s.swapIO)}: heavy paging; expect the Mac to feel sluggish.`],
+      swapGB: s => ["Swap used", "Memory currently parked on the SSD because it didn't fit in RAM. Shown only on Warning or Critical.",
+        `${s.swapGB.toFixed(1)} GB swapped out right now.`],
+      memSpark: s => ["Swap I/O, last 2 minutes", "One sample per second; oldest on the left. Log scale, so small bursts still show; full height ≈ 256 MB/s. Flat = no swapping."],
+      dot: s => ["Status", "Green: fine. Amber: worth watching. Red: act now."]
+    };
+    function tipFor(key, s, content, right = false, style = "") {
+      const [title, body, now] = T[key](s);
+      return tip(content, title, body, now, right, style);
+    }
+    function sparkBand(svg, key, s, right) {
+      const [title, body, now] = T[key](s);
+      return `<div class="spark-band vtip ${right ? "tip-right" : ""}"><div class="spark-clip">${svg}</div><span class="tip-box"><b>${title}</b><br/>${body}${now ? `<span class="tip-now">${now}</span>` : ""}</span></div>`;
+    }
+
+    // Option A: two bubbles mirroring the display's Summary screen; every value has its own tooltip.
+    function sysBubbles(s) {
+      const cC = cpuCol(s), tC = levelCol(s.thermal), mC = levelCol(s.memPressure);
+      const cpuBorder = s.thermal >= 1 ? `border-color:color-mix(in srgb, var(${tC}) 60%, transparent);` : "";
+      const memBorder = s.memPressure >= 1 ? `border-color:color-mix(in srgb, var(${mC}) 60%, transparent);` : "";
+      const pillBg = s.thermal >= 1 ? `background:color-mix(in srgb, var(${tC}) 20%, transparent);` : "background:var(--seg-bg);";
+      return `
+        <div class="grid grid-cols-2 gap-2">
+          <div class="sys-bubble" style="${cpuBorder}">
+            ${sparkBand(spark(s.cpuHist.map(v => v / 100), cC), "cpuSpark", s, false)}
+            <div class="relative flex items-center justify-between">
+              ${tipFor("cpuTitle", s, `<span class="sys-title">CPU</span>`)}
+              ${tipFor("thermal", s, `<span class="sys-pill" style="${pillBg}color:var(${tC});">${THERMAL[s.thermal]}</span>`, true)}
+            </div>
+            <div class="relative flex">
+              ${tipFor("cpuPct", s, `${s.cpu}%`, false, "font-size:22px;font-weight:700;line-height:1;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;")}
+            </div>
+            <div class="relative" style="font-size:11px;">&nbsp;</div>
+          </div>
+          <div class="sys-bubble" style="${memBorder}">
+            ${sparkBand(spark(s.swapHist.map(swapNorm), mC), "memSpark", s, true)}
+            <div class="relative flex items-center justify-between">
+              ${tipFor("memTitle", s, `<span class="sys-title">MEMORY</span>`, true)}
+              ${tipFor("ramPct", s, `${s.memPct}%`, true, "font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;")}
+            </div>
+            <div class="relative flex">
+              ${tipFor("pressure", s, PRESSURE[s.memPressure], true, `font-size:16px;font-weight:700;line-height:1.1;color:${s.memPressure >= 1 ? `var(${mC})` : "var(--text)"};`)}
+            </div>
+            <div class="relative flex items-center justify-between" style="font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;">
+              ${tipFor("swapIO", s, fmtIO(s.swapIO), true, `color:${s.swapIO >= 1 ? "var(--text)" : "var(--muted)"};`)}
+              ${s.memPressure >= 1 ? tipFor("swapGB", s, `Swap ${s.swapGB.toFixed(1)}G`, true, "color:var(--muted);") : ""}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // Option B: one compact row of two chips; every value has its own tooltip.
+    function sysStrip(s) {
+      const cC = cpuCol(s), tC = levelCol(s.thermal), mC = levelCol(s.memPressure);
+      const cpuAlert = cC === "--amber" || cC === "--red";
+      const memAlert = s.memPressure >= 1;
+      return `
+        <div class="grid grid-cols-2 gap-2">
+          <div class="sys-chip">
+            ${tipFor("dot", s, `<span class="dot" style="display:block;background:var(${s.thermal >= 1 ? tC : cC});"></span>`)}
+            ${tipFor("cpuTitle", s, "CPU", false, "color:var(--muted);font-weight:500;")}
+            ${tipFor("cpuPct", s, `${s.cpu}%`, false, `font-weight:600;font-variant-numeric:tabular-nums;${cpuAlert ? `color:var(${cC});` : ""}`)}
+            ${tipFor("thermal", s, THERMAL[s.thermal], false, `font-size:11.5px;color:${s.thermal >= 1 ? `var(${tC})` : "var(--muted)"};`)}
+          </div>
+          <div class="sys-chip">
+            ${tipFor("dot", s, `<span class="dot" style="display:block;background:var(${mC});"></span>`, true)}
+            ${tipFor("memTitle", s, "Mem", true, "color:var(--muted);font-weight:500;")}
+            ${tipFor("ramPct", s, `${s.memPct}%`, true, "font-weight:600;font-variant-numeric:tabular-nums;")}
+            ${tipFor("pressure", s, PRESSURE[s.memPressure], true, `font-size:11.5px;color:${memAlert ? `var(${mC})` : "var(--muted)"};`)}
+          </div>
+        </div>`;
+    }
+
+    function sysSection(scKey) {
+      const s = SYS[scKey];
+      if (sysOption === "A") return sysBubbles(s);
+      if (sysOption === "B") return sysStrip(s);
+      return "";
+    }
+
     let darkMode = false;
     const tabs = { healthy: "gemini", ahead: "gemini", critical: "gemini", inactiveAlert: "gemini" };
 
@@ -347,6 +583,7 @@
           </div>
 
           <div class="space-y-2">
+            ${sysPos === "above" ? sysSection(sc.key) : ""}
             <!-- Unified Antigravity Card -->
             <div class="pop-card space-y-2">
               <div class="flex items-center justify-between">
@@ -377,6 +614,7 @@
                 ${barMiniCol("Weekly", sc.cc.wk, true)}
               </div>
             </div>
+            ${sysPos === "below" ? sysSection(sc.key) : ""}
           </div>
 
           <div class="mt-2.5 pt-2 space-y-1.5" style="border-top:1px solid var(--divider);">
@@ -402,7 +640,7 @@
         <div class="flex flex-col items-center space-y-2.5">
           <div class="w-[324px] space-y-0.5">
             <h2 class="text-xs font-semibold">${sc.title}</h2>
-            <p class="text-[11px] text-[var(--muted-foreground)] leading-snug">${sc.desc}</p>
+            <p class="text-[11px] text-[var(--muted-foreground)] leading-snug">${sc.desc}${sysOption !== "none" ? ` <em>${SYS[sc.key].note}</em>` : ""}</p>
           </div>
           ${renderScenario(sc)}
         </div>
@@ -415,6 +653,17 @@
         });
       });
     }
+
+    function wireSeg(id, attr, set) {
+      const seg = document.getElementById(id);
+      seg.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+        seg.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+        set(b.dataset[attr]);
+        renderAll();
+      }));
+    }
+    wireSeg("sys-option", "opt", v => { sysOption = v; });
+    wireSeg("sys-pos", "pos", v => { sysPos = v; });
 
     const themeBtn = document.getElementById("theme-toggle");
     themeBtn.addEventListener("click", () => {

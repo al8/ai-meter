@@ -16,6 +16,14 @@ and Claude Code, with your Claude plan's own limits. Each card shows:
   amber. Hover over a bar for what it means right now (see [Pace](#pace))
 - when each limit resets
 
+Under the cards, two bubbles show the Mac itself, as on the display's
+summary screen: **CPU** (load, thermal pressure and a 2-minute graph) and
+**Memory** (memory pressure, RAM in use, swap I/O, swap used on Warning or
+Critical, and a 2-minute swap I/O graph). A bubble's border turns amber or
+red when thermal or memory pressure rises. Hover over any value, word or
+graph for what it is and what the current reading means. The app samples
+once a second from launch, so the graphs are full when you open the panel.
+
 The panel also has Refresh, Start at login and Quit, and a line saying
 whether the desk display is connected.
 
@@ -327,10 +335,10 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | Path | What |
 | --- | --- |
 | `mac/` | The macOS menu bar app, a Swift package. |
-| `mac/Sources/AiMeterCore/` | The usage model and pace math, and the display's messages (`DevicePayload`). No UI, no Bluetooth. |
+| `mac/Sources/AiMeterCore/` | The usage model and pace math, the CPU and Memory rules (`SystemReading`) and sampler, and the display's messages (`DevicePayload`). No UI, no Bluetooth. |
 | `mac/Sources/AiMeterCore/Providers/` | `UsageProvider`, the interface each source implements, and a folder per source: `Antigravity/` (runs `agy usage` and parses it) and `ClaudeCode/` (reads Claude Code's sign-in and asks the usage endpoint). |
 | `mac/Sources/AiMeterBLE/` | `DisplayLink`: finds the display, keeps the connection, and writes messages to it. |
-| `mac/Sources/AiMeter/` | The app: `UsageStore` (polling each provider, and sending each result to the display), `BrightnessFollower` (the built-in screen's brightness, for the display), `LoginItem`, `Snapshot`, and `Views/` with one file per view. |
+| `mac/Sources/AiMeter/` | The app: `UsageStore` (polling each provider, and sending each result to the display), `BrightnessFollower` (the built-in screen's brightness, for the display), `SystemMonitor` (CPU and memory once a second, for the panel) and `SystemFollower` (sends those samples to the display), `LoginItem`, `Snapshot`, and `Views/` with one file per view. |
 | `mac/Tests/AiMeterCoreTests/` | Swift Testing tests, with a recorded `agy usage --json` answer. |
 | `mac/scripts/` | `build-app.sh` and `test.sh`. |
 | `mac/Resources/Info.plist` | The app bundle's Info.plist. |
