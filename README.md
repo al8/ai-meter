@@ -5,7 +5,9 @@ Claude Code's, and a desk display that shows them.
 
 The menu bar shows how much of Gemini's 5-hour limit is left, such as
 `91%`. It updates about once a minute, and shows `?%` when a refresh fails;
-the panel says why. Click it to open a panel with a section for each source:
+the panel says why. When the Mac is under thermal or memory pressure, a
+thermometer or memory chip appears beside it (see
+[The menu bar number](#the-menu-bar-number)). Click it to open a panel with a section for each source:
 Antigravity, with a card for each of its model groups (Gemini, Claude/GPT),
 and Claude Code, with your Claude plan's own limits. Each card shows:
 
@@ -147,6 +149,19 @@ Claude Code are in the panel only.
 | `91%` | 91% of Gemini's 5-hour limit is left. |
 | `…` | The first reading hasn't arrived yet. |
 | `?%` | The last refresh failed. The panel says why and keeps showing the last good reading, if there was one. |
+
+After the number, the Mac's own pressure shows only when it's raised, and
+nothing shows while both are normal. It's checked every second, apart from
+the usage refresh:
+
+| Shows | Means |
+| --- | --- |
+| amber thermometer | Thermal pressure is Moderate: the Mac is slowing itself down a little to keep cool. |
+| red, fuller thermometer | Thermal pressure is Heavy or worse. |
+| amber memory chip | Memory pressure is Warning: macOS is compressing memory and may start swapping. |
+| red, filled memory chip | Memory pressure is Critical. |
+
+The panel's CPU and Memory bubbles say more.
 
 Between refreshes, the display still updates every 30 seconds. It fetches
 nothing; it re-checks the time:

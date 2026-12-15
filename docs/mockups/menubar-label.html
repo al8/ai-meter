@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AiMeter Menu Bar Label — Thermal &amp; Memory Pressure Options</title>
+<style>
+  :root {
+    --page: #f4f4f6; --text: #1c1c1e; --muted: #6a6a70; --card: #fff; --line: rgba(0,0,0,.09);
+    --amber-l: #e07b00; --red-l: #e02e24; --amber-d: #ff9f0a; --red-d: #ff453a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 28px 24px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .lede { color: var(--muted); margin: 0 0 20px; max-width: 760px; }
+
+  .controls { position: sticky; top: 0; z-index: 5; background: var(--page); padding: 12px 0 14px;
+    border-bottom: 1px solid var(--line); margin-bottom: 18px; display: grid; gap: 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+  .ctl { display: flex; align-items: center; gap: 8px; }
+  .ctl > span { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .seg { display: inline-flex; background: rgba(0,0,0,.07); border-radius: 7px; padding: 2px; }
+  .seg button { border: 0; background: transparent; font: inherit; font-size: 12.5px; padding: 4px 10px;
+    border-radius: 5px; cursor: pointer; color: var(--text); }
+  .seg button.on { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.15); font-weight: 600; }
+  .presets button { border: 1px solid var(--line); background: #fff; border-radius: 999px; font: inherit;
+    font-size: 12.5px; padding: 4px 11px; cursor: pointer; }
+  .presets button:hover { border-color: rgba(0,0,0,.25); }
+
+  .opt { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px;
+    margin-bottom: 14px; display: grid; grid-template-columns: 1fr 380px; gap: 18px; }
+  .opt h2 { font-size: 15px; margin: 0 0 4px; display: flex; gap: 8px; align-items: center; }
+  .tag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: rgba(0,0,0,.06); color: var(--muted); }
+  .tag.rec { background: #e5f0ff; color: #0060df; }
+  .opt p { margin: 0 0 6px; color: #3a3a3f; font-size: 13px; }
+  .opt ul { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; color: #3a3a3f; }
+  .opt li { margin: 1px 0; }
+  .meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .bars { display: grid; gap: 8px; align-content: start; }
+
+  /* Fake menu bar */
+  .wall { border-radius: 8px; overflow: hidden; }
+  .wall.light { background: linear-gradient(120deg, #9cc3e8, #d9b9e6 60%, #f2d2b3); }
+  .wall.dark  { background: linear-gradient(120deg, #1d2b44, #3b2550 60%, #4a2f24); }
+  .mb { height: 24px; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 12px;
+    font: 500 13px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; font-variant-numeric: tabular-nums;
+    backdrop-filter: blur(20px); white-space: nowrap; overflow: hidden; }
+  .light .mb { background: rgba(246,246,246,.72); color: rgba(0,0,0,.86); --amber: var(--amber-l); --red: var(--red-l); }
+  .dark .mb  { background: rgba(28,28,30,.55); color: rgba(255,255,255,.92); --amber: var(--amber-d); --red: var(--red-d); }
+  .mb .other { opacity: .9; display: inline-flex; align-items: center; }
+  .item { display: inline-flex; align-items: center; height: 22px; padding: 0 6px; border-radius: 5px; gap: 3px; white-space: nowrap; }
+  .item.open { background: rgba(127,127,127,.28); }
+  .item svg { display: block; }
+  .amber { color: var(--amber); } .red { color: var(--red); }
+  .zoom2 .mb { zoom: 2; }
+
+  /* option-specific pieces */
+  .dots { display: inline-flex; flex-direction: column; gap: 3px; margin-left: 2px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; border: 1.2px solid currentColor; opacity: .55; }
+  .dot.amber, .dot.red { background: currentColor; opacity: 1; }
+  .pct { position: relative; }
+  .badge { position: absolute; top: -2px; right: -6px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .stack { display: inline-flex; flex-direction: column; font-size: 8.5px; line-height: 9.5px; font-weight: 600;
+    letter-spacing: .01em; margin-left: 3px; text-transform: uppercase; }
+  .stack .n { opacity: .6; }
+  .sep { opacity: .45; margin: 0 1px; }
+  .widthnote { font-size: 11px; color: var(--muted); }
+
+  .footer { margin-top: 26px; font-size: 12.5px; color: var(--muted); }
+  .footer code { font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Menu bar label: adding thermal &amp; memory pressure</h1>
+  <p class="lede">The percentage keeps today's logic (Gemini's 5-hour limit left, floored; <code>…</code> before the first reading;
+    <code>?%</code> when a refresh fails). Each option adds the Mac's thermal pressure and memory pressure next to it.
+    Tints follow <code>SystemReading</code>: thermal amber at Moderate, red from Heavy; memory amber at Warning, red at Critical.
+    Glyphs here are stand-ins for SF Symbols (<code>thermometer.*</code>, <code>memorychip</code>).</p>
+
+  <div class="controls">
+    <div class="row">
+      <div class="ctl"><span>Percent</span><div class="seg" id="pct"></div></div>
+      <div class="ctl"><span>Thermal</span><div class="seg" id="th"></div></div>
+      <div class="ctl"><span>Memory</span><div class="seg" id="mem"></div></div>
+    </div>
+    <div class="row">
+      <div class="ctl"><span>Presets</span><div class="presets row" id="presets" style="gap:6px"></div></div>
+      <div class="ctl"><span>Zoom</span><div class="seg" id="zoom"></div></div>
+      <div class="ctl"><span>Panel open</span><div class="seg" id="open"></div></div>
+    </div>
+  </div>
+
+  <div id="opts"></div>
+
+  <p class="footer">Implementation note: today's label is a plain <code>Text</code>, because <code>MenuBarExtra</code> draws nothing
+    for richer views. Option F stays a <code>Text</code> (with inline SF Symbols, which the menu bar draws in one colour).
+    Options A–E need colour, so they'd render the label to an <code>NSImage</code> (non-template) and show it as an
+    <code>Image</code>; the item then won't invert automatically, so the image is redrawn for light and dark menu bars.
+    The pressure part updates every second from <code>SystemMonitor</code>, independent of the percent's refresh.</p>
+</main>
+
+<script>
+const THERMAL = ["Nominal", "Moderate", "Heavy", "Trapping", "Sleeping"];
+const MEMORY  = ["Normal", "Warning", "Critical"];
+const PCTS    = { "91%": "91%", "12%": "12%", "…": "…", "?%": "?%" };
+const state = { pct: "91%", th: 0, mem: 0, zoom: 2, open: false };
+
+const tintT = l => l >= 2 ? "red" : l === 1 ? "amber" : "";
+const tintM = l => l >= 2 ? "red" : l === 1 ? "amber" : "";
+const worst = () => {
+  const r = [tintT(state.th), tintM(state.mem)];
+  return r.includes("red") ? "red" : r.includes("amber") ? "amber" : "";
+};
+
+// Thermometer: bulb + stem, mercury height follows the level.
+function thermo(level, cls = "") {
+  const fill = [3, 5, 7, 8.5, 8.5][Math.min(level, 4)];
+  const top = 11.5 - fill;
+  return `<svg class="${cls}" width="10" height="15" viewBox="0 0 10 15" fill="none" stroke="currentColor" stroke-width="1.2">
+    <path d="M3.2 9.2V2.6a1.8 1.8 0 0 1 3.6 0v6.6a3.2 3.2 0 1 1-3.6 0Z"/>
+    <circle cx="5" cy="11.6" r="1.9" fill="currentColor" stroke="none"/>
+    <rect x="4.25" y="${top}" width="1.5" height="${fill}" rx=".75" fill="currentColor" stroke="none"/></svg>`;
+}
+// Memory chip: outline at Normal, half-filled at Warning, filled at Critical.
+function chip(level, cls = "") {
+  const inner = level >= 2 ? `<rect x="3.6" y="4.1" width="8.8" height="6.8" rx=".8" fill="currentColor" stroke="none"/>`
+             : level === 1 ? `<rect x="3.6" y="7.5" width="8.8" height="3.4" rx=".6" fill="currentColor" stroke="none"/>` : "";
+  const pins = [5, 8, 11].map(x => `<line x1="${x}" y1="1.2" x2="${x}" y2="3"/><line x1="${x}" y1="12" x2="${x}" y2="13.8"/>`).join("");
+  return `<svg class="${cls}" width="16" height="15" viewBox="0 0 16 15" fill="none" stroke="currentColor" stroke-width="1.2">
+    <rect x="2.6" y="3.1" width="10.8" height="8.8" rx="1.6"/>${inner}${pins}</svg>`;
+}
+
+const OPTIONS = [
+  { id: "A", title: "Always-on glyphs, tinted when raised",
+    desc: "The percent, then a thermometer and a memory chip, always there. Normal: menu-bar colour. Raised: amber or red, and the glyph fills more as the level rises.",
+    pros: ["Always visible, so it never appears out of nowhere", "The glyph shape shows the level even without colour"],
+    cons: ["Wider (about 50 pt) all the time", "Two icons that say nothing most of the day"],
+    needs: "Image (colour)",
+    render: s => `${s.pct}<span style="width:3px"></span>${thermo(s.th, tintT(s.th))}${chip(s.mem, tintM(s.mem))}` },
+
+  { id: "B", title: "Glyphs only when raised", rec: true,
+    desc: "Just the percent when the Mac is fine, as today. A tinted thermometer appears at Moderate or above; a tinted chip at Warning or above.",
+    pros: ["Identical to today almost all the time", "When an icon appears, it means something", "The colour alone says how bad"],
+    cons: ["The item changes width when an icon appears", "No reassurance that it's being watched"],
+    needs: "Image (colour)",
+    render: s => `${s.pct}${s.th >= 1 ? `<span style="width:3px"></span>${thermo(s.th, tintT(s.th))}` : ""}${s.mem >= 1 ? chip(s.mem, tintM(s.mem)) : ""}` },
+
+  { id: "C", title: "Two status dots",
+    desc: "The percent with two small stacked dots: thermal on top, memory below. Hollow at normal; filled amber or red when raised.",
+    pros: ["Narrow (about 8 pt extra) and fixed width", "Always present but quiet"],
+    cons: ["You need to learn which dot is which (tooltip helps)", "Tiny: hard to tell amber from red at a glance"],
+    needs: "Image (colour)",
+    render: s => `${s.pct}<span class="dots"><span class="dot ${tintT(s.th)}"></span><span class="dot ${tintM(s.mem)}"></span></span>` },
+
+  { id: "D", title: "One badge on the percent",
+    desc: "A single dot at the percent's top-right corner, in the colour of the worse of the two pressures. Nothing at normal; the panel says which one.",
+    pros: ["Smallest possible change", "Fixed width"],
+    cons: ["Doesn't say which pressure, only that one is up", "Can read as a 'new notification' badge"],
+    needs: "Image (colour)",
+    render: s => { const w = worst(); return `<span class="pct">${s.pct}${w ? `<span class="badge ${w}"></span>` : ""}</span>`; } },
+
+  { id: "E", title: "Stacked words",
+    desc: "The percent, then a tiny two-line column with the level names, like iStat Menus: thermal on top, memory below. Tinted when raised.",
+    pros: ["Says exactly what the level is, no legend needed", "Always present"],
+    cons: ["8.5 pt text is hard to read", "Widest option (about 60 pt)"],
+    needs: "Image (colour)",
+    render: s => `${s.pct}<span class="stack"><span class="${tintT(s.th) || "n"}">${THERMAL[s.th]}</span><span class="${tintM(s.mem) || "n"}">${MEMORY[s.mem] === "Normal" ? "Mem ok" : "Mem " + MEMORY[s.mem]}</span></span>` },
+
+  { id: "F", title: "Plain text, no colour",
+    desc: "Stays a SwiftUI Text: the percent, plus SF Symbols appended only when raised. One colour, so the symbol's variant (fuller thermometer, filled chip) carries the level.",
+    pros: ["No change to how the label is drawn; least risk", "Follows the menu bar's own colour, including when it's tinted"],
+    cons: ["No amber or red: Moderate and Heavy look alike at a glance", "Same width jump as B"],
+    needs: "Text (no change)",
+    render: s => `${s.pct}${s.th >= 1 ? `<span style="width:3px"></span>${thermo(s.th)}` : ""}${s.mem >= 1 ? chip(s.mem) : ""}` },
+];
+
+function seg(el, values, key, labels) {
+  el.innerHTML = values.map((v, i) => `<button data-v="${i}">${labels ? labels[i] : v}</button>`).join("");
+  el.onclick = e => { const b = e.target.closest("button"); if (!b) return;
+    const v = values[+b.dataset.v]; state[key] = v; draw(); };
+  el._sync = () => [...el.children].forEach((b, i) => b.classList.toggle("on", values[i] === state[key]));
+}
+const segs = [];
+segs.push(seg2("pct", Object.keys(PCTS), "pct"));
+segs.push(seg2("th", [0,1,2,3,4], "th", THERMAL));
+segs.push(seg2("mem", [0,1,2], "mem", MEMORY));
+segs.push(seg2("zoom", [1,2], "zoom", ["1×", "2×"]));
+segs.push(seg2("open", [false,true], "open", ["No", "Yes"]));
+function seg2(id, values, key, labels) { const el = document.getElementById(id); seg(el, values, key, labels); return el; }
+
+const PRESETS = [
+  ["All normal", 0, 0], ["Warm (Moderate)", 1, 0], ["Hot (Heavy)", 2, 0],
+  ["Memory Warning", 0, 1], ["Hot + Memory Critical", 2, 2],
+];
+document.getElementById("presets").innerHTML = PRESETS.map((p, i) => `<button data-i="${i}">${p[0]}</button>`).join("");
+document.getElementById("presets").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+  const p = PRESETS[+b.dataset.i]; state.th = p[1]; state.mem = p[2]; draw(); };
+
+const OTHER = `<span class="other"><svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.1-1.2A10.2 10.2 0 0 0 8 .6 10.2 10.2 0 0 0 .9 3.4L2 4.6a8.6 8.6 0 0 1 6-2.4Zm0 3.2c1.4 0 2.7.5 3.7 1.4l1.1-1.2A7.1 7.1 0 0 0 8 3.8c-1.8 0-3.5.7-4.8 1.8l1.1 1.2c1-.9 2.3-1.4 3.7-1.4Zm0 3.2c-.6 0-1.2.2-1.6.6L8 11l1.6-1.8c-.4-.4-1-.6-1.6-.6Z"/></svg></span>
+  <span class="other"><svg width="24" height="12" viewBox="0 0 24 12" fill="none" stroke="currentColor"><rect x=".5" y=".5" width="20" height="11" rx="3" opacity=".5"/><rect x="2" y="2" width="14" height="8" rx="1.6" fill="currentColor" stroke="none"/><path d="M22 4v4" stroke-width="1.4" opacity=".5"/></svg></span>`;
+
+function bar(theme, opt) {
+  return `<div class="wall ${theme}"><div class="mb"><span class="item ${state.open ? "open" : ""}">${opt.render(state)}</span>${OTHER}</div></div>`;
+}
+
+function draw() {
+  segs.forEach(s => s._sync());
+  document.getElementById("opts").innerHTML = OPTIONS.map(o => `
+    <section class="opt">
+      <div>
+        <h2>${o.id}. ${o.title} ${o.rec ? '<span class="tag rec">Chosen</span>' : ""} <span class="tag">${o.needs}</span></h2>
+        <p>${o.desc}</p>
+        <ul>${o.pros.map(p => `<li>+ ${p}</li>`).join("")}${o.cons.map(c => `<li>− ${c}</li>`).join("")}</ul>
+      </div>
+      <div class="bars ${state.zoom === 2 ? "zoom2" : ""}">${bar("light", o)}${bar("dark", o)}</div>
+    </section>`).join("");
+}
+const q = new URLSearchParams(location.search);
+if (q.has("th")) state.th = +q.get("th");
+if (q.has("mem")) state.mem = +q.get("mem");
+if (q.has("pct")) state.pct = q.get("pct");
+draw();
+</script>
+</body>
+</html>

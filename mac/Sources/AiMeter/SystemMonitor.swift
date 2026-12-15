@@ -12,6 +12,9 @@ import Observation
 final class SystemMonitor {
     private(set) var latest: SystemMetrics?
     private(set) var history = SystemHistory()
+    /// Thermal and memory pressure for the menu bar label. Set only when a
+    /// level changes, so the label isn't redrawn every second.
+    private(set) var pressure = MenuBarPressure.normal
 
     /// Called after each sample, for the display.
     @ObservationIgnored var onSample: ((SystemMetrics) -> Void)?
@@ -37,6 +40,8 @@ final class SystemMonitor {
         let metrics = sampler.sample()
         latest = metrics
         history.push(metrics)
+        let newPressure = MenuBarPressure(metrics)
+        if newPressure != pressure { pressure = newPressure }
         onSample?(metrics)
     }
 }

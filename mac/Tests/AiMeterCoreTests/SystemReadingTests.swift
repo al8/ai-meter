@@ -70,3 +70,31 @@ import Testing
         )
     }
 }
+
+/// The menu bar's pressure icons (option B in docs/mockups/menubar-label.html).
+@Suite struct MenuBarPressureTests {
+    @Test func nothingWhileNormal() {
+        let p = MenuBarPressure.normal
+        #expect(!p.isRaised)
+        #expect(p.thermalSymbol == nil && p.memorySymbol == nil)
+        #expect(p.spokenDescription == "")
+    }
+
+    @Test func thermalSymbols() {
+        #expect([0, 1, 2, 3, 4].map { MenuBarPressure(thermal: $0, memory: 0).thermalSymbol }
+            == [nil, "thermometer.medium", "thermometer.high", "thermometer.high", "thermometer.high"])
+        #expect(MenuBarPressure(thermal: 1, memory: 0).isRaised)
+    }
+
+    @Test func memorySymbols() {
+        #expect([0, 1, 2].map { MenuBarPressure(thermal: 0, memory: $0).memorySymbol }
+            == [nil, "memorychip", "memorychip.fill"])
+        #expect(MenuBarPressure(thermal: 0, memory: 1).isRaised)
+    }
+
+    @Test func spoken() {
+        #expect(MenuBarPressure(thermal: 2, memory: 1).spokenDescription
+            == "Thermal pressure Heavy, memory pressure Warning")
+        #expect(MenuBarPressure(thermal: 0, memory: 2).spokenDescription == "Memory pressure Critical")
+    }
+}

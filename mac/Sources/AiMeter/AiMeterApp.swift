@@ -36,7 +36,7 @@ struct AiMeterApp: App {
         MenuBarExtra {
             UsagePanel(store: store, loginItem: loginItem, display: display, monitor: monitor)
         } label: {
-            MenuBarLabel(store: store)
+            MenuBarLabel(store: store, monitor: monitor)
         }
         .menuBarExtraStyle(.window)
     }

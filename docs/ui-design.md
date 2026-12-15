@@ -4,6 +4,7 @@ Living design reference for the **480×480 Waveshare ESP32-C6-Touch-AMOLED-2.16*
 - `docs/mockups/summary-screen.html` — Summary screen (screen 0)
 - `docs/mockups/system-screen.html` — Mac System screen (screen 1)
 - `docs/mockups/menubar-popover.html` — macOS menu bar popover (Option C1, 4 consumption states, CPU & Memory bubbles)
+- `docs/mockups/menubar-label.html` — macOS menu bar label: options A–F for adding thermal & memory pressure beside the %; **B chosen** (icons only when raised)
 
 ---
 
@@ -76,6 +77,8 @@ Compact `340 px` wide popover (~55% shorter than the original ~700 px layout), p
 - **Side-by-side 5-hour & Weekly bars:** Two equal columns (`8 px` bar height + pace marker, `.caption` labels & details, `.subheadline` `%`) inside each card, using exact `AiMeterCore` tint rules (red when exhausted or `< 20%`, amber when ahead of pace or `< 50%`, else blue/green).
 - **CPU & Memory bubbles (Option A, below the cards — `SystemBubbles.swift`):** Two equal `90 pt` bubbles mirroring the display's Summary screen. CPU: `CPU` title, thermal pill, `22 pt` bold `%`. Memory: `MEMORY` title, RAM `%`, `16 pt` pressure word (tinted on Warning/Critical), Swap I/O, and `Swap X.XG` only on Warning/Critical. Each has a 2-minute sparkline (CPU %, log-scaled Swap I/O) in its own `22 pt` band along the bottom, so it never crosses the text; history is right-aligned, so a short one fills only the right part. Border tints (60%) on thermal above Nominal / pressure above Normal. Same rules as the firmware (`SystemReading.swift` ↔ `firmware/src/system.cpp`). Every value, word and sparkline has its own `.help()` tooltip (50 ms delay app-wide) saying what it is and what the current reading means. `SystemMonitor` samples once a second from launch and also feeds the display, so there's one sampler. Option B (a compact chip strip) stays in the mockup for reference.
 - **Compact copy & instant hover details:** Short 2-column detail strings (`Ahead · 2h 54m`, `Used up · 1h 42m`, `Not started`, or `2h 55m`, tinted on amber/red) with full explanations on bar hover; truncated model lists moved to an instant (`0.12s` fade) `.onHover` `.regularMaterial` overlay pill on `(i)`; compact `Format.age` timestamps (`just now`, `16s ago`, `2m ago`).
+
+- **Menu bar label (Option B — `Views/MenuBarLabel.swift`):** The % (unchanged logic), then a thermometer from Moderate thermal pressure (`thermometer.medium`, `thermometer.high` from Heavy) and a memory chip from Warning memory pressure (`memorychip`, `memorychip.fill` at Critical), tinted amber then red with `SystemReading`'s rules. Nothing extra while both are normal, so it stays the plain `Text` it was; when raised it's drawn as a non-template `NSImage` (the menu bar would draw a `Text`'s symbols in one colour) whose text colour resolves at draw time, so it follows the menu bar's appearance. `SystemMonitor.pressure` changes only when a level does, so the label isn't redrawn every second. Rules in `AiMeterCore/MenuBarPressure.swift`.
 
 ---
 
