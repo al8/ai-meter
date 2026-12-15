@@ -26,6 +26,15 @@ red when thermal or memory pressure rises. Hover over any value, word or
 graph for what it is and what the current reading means. The app samples
 once a second from launch, so the graphs are full when you open the panel.
 
+The Memory bubble's title, RAM % and pressure word share one tooltip:
+RAM in use, split into app memory, wired (kept by the OS) and compressed,
+then free memory, the pressure in a few words, and the five apps using the
+most memory, such as `LM Studio — 15.3 GB`. Each app's helper processes
+count toward it, as in Activity Monitor (Chrome's helpers count as Chrome).
+Only your own processes can be read without admin rights, so system
+processes such as WindowServer aren't in the list. The list is read every
+5 seconds while the panel is open, and not at all while it's closed.
+
 The panel also has Refresh, Start at login and Quit, and a line saying
 whether the desk display is connected.
 

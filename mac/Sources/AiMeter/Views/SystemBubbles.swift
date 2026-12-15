@@ -10,8 +10,11 @@ struct SystemBubbles: View {
     var body: some View {
         HStack(spacing: 8) {
             CpuBubble(metrics: monitor.latest, history: monitor.history.cpu)
-            MemoryBubble(metrics: monitor.latest, history: monitor.history.swapIO)
+            MemoryBubble(metrics: monitor.latest, history: monitor.history.swapIO, topApps: monitor.topApps)
         }
+        // The RAM % tooltip's app list is read only while the panel is open.
+        .onAppear { monitor.watchTopApps(true) }
+        .onDisappear { monitor.watchTopApps(false) }
     }
 }
 
@@ -54,6 +57,7 @@ private struct CpuBubble: View {
 private struct MemoryBubble: View {
     let metrics: SystemMetrics?
     let history: [Int]
+    let topApps: [AppMemory]
 
     var body: some View {
         let pressure = metrics?.memoryPressure ?? 0
@@ -61,19 +65,19 @@ private struct MemoryBubble: View {
         Bubble(alert: metrics != nil && pressure >= 1 ? tint : nil,
                sparkline: history, sparkTint: metrics == nil ? .secondary : tint, sparkHelp: SystemTips.swapSparkline) {
             HStack {
-                BubbleTitle(text: "MEMORY").help(SystemTips.memory)
+                BubbleTitle(text: "MEMORY").help(metrics.map { SystemTips.memory($0, topApps: topApps) } ?? SystemTips.waiting)
                 Spacer(minLength: 4)
                 if let metrics {
                     Text("\(metrics.memoryPercent)%")
                         .font(.caption.weight(.semibold))
                         .monospacedDigit()
-                        .help(SystemTips.ram(metrics))
+                        .help(SystemTips.memory(metrics, topApps: topApps))
                 }
             }
             Text(metrics.map { SystemReading.memoryPressureName($0.memoryPressure) } ?? "–")
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(pressure >= 1 ? AnyShapeStyle(tint) : AnyShapeStyle(.primary))
-                .help(metrics.map(SystemTips.pressure) ?? SystemTips.waiting)
+                .help(metrics.map { SystemTips.memory($0, topApps: topApps) } ?? SystemTips.waiting)
             HStack {
                 if let metrics {
                     Text(SystemReading.swapIO(metrics.swapIOMegabytesPerSec))
@@ -206,11 +210,11 @@ extension SystemReading.Tint {
 enum SystemTips {
     static let waiting = "Waiting for the first reading."
 
-    static let cpu = "CPU\nProcessor load across all cores, sampled once a second. The tint follows load and thermal pressure."
+    static let cpu = "Processor load across all cores, sampled once a second. The graph's colour follows load and thermal pressure."
 
     static func cpuPercent(_ m: SystemMetrics) -> String {
         let now = m.cpuPercent >= 80 ? "heavily loaded" : (m.cpuPercent >= 50 ? "moderately busy" : "light load")
-        return "CPU usage\nShare of all cores busy, averaged over the last second.\n\nNow \(m.cpuPercent)%: \(now)."
+        return "Share of all cores busy, averaged over the last second.\n\nNow \(m.cpuPercent)%: \(now)."
     }
 
     static func thermal(_ m: SystemMetrics) -> String {
@@ -227,29 +231,32 @@ enum SystemTips {
 
     static let cpuSparkline = "CPU, last 2 minutes\nOne sample a second; oldest on the left, now on the right. Full height is 100%."
 
-    static let memory = "Memory\nRAM use and how hard macOS is working to free memory. The tint follows memory pressure."
-
-    static func ram(_ m: SystemMetrics) -> String {
-        let used = String(format: "%.1f", m.memoryUsedGB), total = String(format: "%.0f", m.memoryTotalGB)
-        return "RAM in use\nApp memory + wired + compressed, as a share of installed RAM. Cached files don't count; macOS frees them on demand.\n\n\(used) of \(total) GB in use. Compressed: \(m.compressedPercent)% of RAM."
-    }
-
-    /// Where the text mentions compression or swap, the current amount follows
-    /// in parentheses; where it doesn't mention compression, a closing note
-    /// gives the compressed share.
-    static func pressure(_ m: SystemMetrics) -> String {
-        let compressed = "\(m.compressedPercent)% of RAM"
-        let swap = String(format: "%.1f GB", m.swapUsedGB)
-        let now: String
+    /// One tooltip for the MEMORY title, the RAM % and the pressure word:
+    /// the numbers, the pressure in a few words, and the top user apps
+    /// (docs/mockups/menubar-popover.html).
+    static func memory(_ m: SystemMetrics, topApps: [AppMemory]) -> String {
+        let gb = { (v: Double) in String(format: "%.1f GB", v) }
+        let total = m.memoryTotalGB
+        let free = max(total - m.memoryUsedGB, 0)
+        let freePercent = total > 0 ? Int((free / total * 100).rounded()) : 0
+        var lines = [
+            "RAM in use: \(m.memoryPercent)%, \(String(format: "%.1f", m.memoryUsedGB)) of \(String(format: "%.0f", total)) GB",
+            "App memory: \(gb(m.appMemoryGB))",
+            "Wired (OS): \(gb(m.wiredGB))",
+            "Compressed: \(gb(m.compressedGB)) (\(m.compressedPercent)%)",
+            "Free: \(gb(free)) (\(freePercent)%)",
+            "",
+            "Pressure: \(SystemReading.memoryPressureName(m.memoryPressure))",
+        ]
         switch m.memoryPressure {
-        case ...0:
-            now = "Normal: plenty of memory; nothing to do. (\(compressed) is compressed.)"
-        case 1:
-            now = "Warning: macOS is compressing (\(compressed)) and swapping (\(swap)) memory to keep up; apps may slow down."
-        default:
-            now = "Critical: RAM is exhausted and the Mac is leaning on swap (\(swap)); quit something big. (\(compressed) is compressed.)"
+        case ...0: lines.append("Plenty of memory.")
+        case 1: lines.append("Compressing and swapping (\(gb(m.swapUsedGB))); apps may slow.")
+        default: lines.append("Leaning on swap (\(gb(m.swapUsedGB))); quit something big.")
         }
-        return "Memory pressure\nmacOS's own measure of memory strain. More telling than RAM %: a full RAM can still be Normal.\n\n\(now)"
+        if !topApps.isEmpty {
+            lines += ["", "Top user apps:"] + topApps.map { "\($0.name) — \(AppMemory.gigabytes($0.bytes))" }
+        }
+        return lines.joined(separator: "\n")
     }
 
     static func swapIO(_ m: SystemMetrics) -> String {

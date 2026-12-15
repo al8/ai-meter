@@ -98,3 +98,40 @@ import Testing
         #expect(MenuBarPressure(thermal: 0, memory: 2).spokenDescription == "Memory pressure Critical")
     }
 }
+
+/// The RAM % tooltip's "Top apps" list.
+@Suite struct AppMemoryTests {
+    @Test func ranksLargestFirstThenByName() {
+        let top = AppMemory.ranked(["Code": 4, "Chrome": 7, "Firefox": 4, "Slack": 1], count: 3)
+        #expect(top.map(\.name) == ["Chrome", "Code", "Firefox"])
+    }
+
+    @Test func gigabytesInBinaryUnits() {
+        #expect(AppMemory.gigabytes(16_428_134_400) == "15.3 GB")
+        #expect(AppMemory.gigabytes(1_073_741_824) == "1.0 GB")
+        #expect(AppMemory.gigabytes(1_000) == "0.1 GB")
+    }
+
+    @Test func namesFromExecutablePaths() {
+        #expect(AppMemory.appName(forExecutable: "/usr/local/bin/node") == "node")
+        // An app bundle that isn't there falls back to its file name.
+        #expect(AppMemory.appName(forExecutable: "/nowhere/Foo Bar.app/Contents/MacOS/Foo") == "Foo Bar")
+    }
+
+    @Test func readsThisMachine() {
+        let top = AppMemory.top(5)
+        #expect(!top.isEmpty && top.count <= 5)
+        #expect(zip(top, top.dropFirst()).allSatisfy { $0.bytes >= $1.bytes })
+    }
+}
+
+@Suite struct MemoryBreakdownTests {
+    /// The Memory tooltip lists app memory, wired and compressed as the
+    /// parts of RAM in use; they must add up to it.
+    @Test func partsAddUpToUsed() {
+        let m = SystemMetricsSampler().sample()
+        #expect(m.memoryUsedGB > 0)
+        #expect(abs(m.appMemoryGB + m.wiredGB + m.compressedGB - m.memoryUsedGB) < 0.01)
+        #expect(m.wiredGB > 0)
+    }
+}

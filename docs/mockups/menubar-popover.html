@@ -184,6 +184,7 @@
     .vtip > .tip-box .tip-now { display: block; margin-top: 3px; color: #c7c7cc; }
     .vtip.tip-right > .tip-box { left: auto; right: -4px; }
     .vtip:hover > .tip-box { display: block; }
+    .tip-procs { display: block; margin-top: 5px; }
     .sys-bubble {
       position: relative;
       height: 90px;
@@ -365,28 +366,32 @@
       healthy: {
         note: "Mac idle: Nominal / Normal.",
         cpu: 23, thermal: 0, memPressure: 0, ramUsed: 19.6, ramTotal: 32, memPct: 61,
-        swapIO: 0, swapGB: 0.2, compressed: 6,
+        procs: [["Google Chrome", 5.2], ["Code", 3.1], ["Firefox", 2.4], ["Slack", 0.9], ["Finder", 0.3]],
+        wired: 3.4, swapIO: 0, swapGB: 0.2, compressed: 6,
         cpuHist: [14, 18, 22, 17, 21, 26, 19, 16, 20, 24, 28, 22, 18, 15, 19, 23, 27, 21, 17, 20, 25, 22, 19, 23],
         swapHist: Array(24).fill(0)
       },
       ahead: {
         note: "Mac busy: CPU 82%, thermal Moderate (amber).",
         cpu: 82, thermal: 1, memPressure: 0, ramUsed: 23.1, ramTotal: 32, memPct: 72,
-        swapIO: 0.4, swapGB: 0.6, compressed: 11,
+        procs: [["Google Chrome", 7.4], ["Firefox", 4.8], ["Code", 4.1], ["Docker", 2.2], ["Slack", 1.0]],
+        wired: 3.8, swapIO: 0.4, swapGB: 0.6, compressed: 11,
         cpuHist: [38, 44, 52, 61, 58, 66, 72, 69, 75, 81, 78, 84, 88, 85, 79, 83, 87, 90, 86, 81, 84, 88, 85, 82],
         swapHist: [0, 0, 0, 0, 0, 0.2, 0, 0, 0, 0.5, 0.3, 0, 0, 0, 0.8, 0.4, 0, 0, 0, 0.2, 0.6, 0.3, 0.1, 0.4]
       },
       critical: {
         note: "Mac struggling: thermal Heavy, memory Critical, swapping hard (red).",
         cpu: 94, thermal: 2, memPressure: 2, ramUsed: 30.8, ramTotal: 32, memPct: 96,
-        swapIO: 164, swapGB: 14.2, compressed: 31,
+        procs: [["LM Studio", 15.3], ["Google Chrome", 7.4], ["Firefox", 4.8], ["Code", 4.1], ["iTerm2", 1.7]],
+        wired: 4.2, swapIO: 164, swapGB: 14.2, compressed: 31,
         cpuHist: [72, 78, 85, 91, 88, 95, 92, 96, 94, 98, 95, 93, 96, 97, 94, 92, 95, 98, 96, 93, 95, 97, 94, 94],
         swapHist: [8, 18, 35, 52, 64, 96, 120, 140, 118, 175, 210, 182, 152, 188, 160, 172, 195, 168, 150, 176, 184, 170, 158, 164]
       },
       inactiveAlert: {
         note: "Memory-only alert: pressure Warning with swap activity, CPU calm.",
         cpu: 31, thermal: 0, memPressure: 1, ramUsed: 27.5, ramTotal: 32, memPct: 86,
-        swapIO: 14.2, swapGB: 5.4, compressed: 22,
+        procs: [["LM Studio", 12.6], ["Google Chrome", 6.1], ["Code", 3.8], ["Firefox", 2.9], ["Slack", 0.8]],
+        wired: 4.0, swapIO: 14.2, swapGB: 5.4, compressed: 22,
         cpuHist: [22, 25, 28, 26, 30, 34, 29, 27, 32, 30, 33, 31, 28, 26, 29, 33, 35, 30, 27, 29, 32, 34, 30, 31],
         swapHist: [0, 0, 1, 2, 3, 5, 4, 7, 9, 7, 12, 18, 14, 11, 9, 13, 16, 15, 12, 10, 14, 17, 15, 14.2]
       }
@@ -422,7 +427,7 @@
 
     // Per-value tooltip: what the value is, then what the current reading means.
     function tip(content, title, body, now, right = false, style = "") {
-      return `<span class="vtip ${right ? "tip-right" : ""}" style="${style}"><span class="vt-target">${content}</span><span class="tip-box"><b>${title}</b><br/>${body}${now ? `<span class="tip-now">${now}</span>` : ""}</span></span>`;
+      return `<span class="vtip ${right ? "tip-right" : ""}" style="${style}"><span class="vt-target">${content}</span><span class="tip-box">${title ? `<b>${title}</b>` : ""}${body ? `${title ? "<br/>" : ""}${body}` : ""}${now ? `<span class="tip-now">${now}</span>` : ""}</span></span>`;
     }
     const THERMAL_NOW = [
       "Nominal: no heat limits, the CPU runs at full speed.",
@@ -430,23 +435,15 @@
       "Heavy: the Mac is hot and macOS is slowing the CPU to cool it.",
       "Trapping: very hot; macOS is throttling hard."
     ];
-    // Where the text mentions compression or swap, the current amount follows in parentheses;
-    // where it doesn't mention compression, a closing note gives the compressed share.
-    const PRESSURE_NOW = [
-      s => `Normal: plenty of memory; nothing to do. (${s.compressed}% of RAM is compressed.)`,
-      s => `Warning: macOS is compressing (${s.compressed}% of RAM) and swapping (${s.swapGB.toFixed(1)} GB) memory to keep up; apps may slow down.`,
-      s => `Critical: RAM is exhausted and the Mac is leaning on swap (${s.swapGB.toFixed(1)} GB); quit something big. (${s.compressed}% of RAM is compressed.)`
-    ];
     const T = {
-      cpuTitle: s => ["CPU", "Processor load across all cores, sampled once a second. The tint follows load and thermal pressure."],
-      cpuPct: s => ["CPU usage", "Share of all cores busy, averaged over the last second.",
+      cpuTitle: s => ["", "Processor load across all cores, sampled once a second. The graph's colour follows load and thermal pressure."],
+      cpuPct: s => ["", "Share of all cores busy, averaged over the last second.",
         s.cpu >= 80 ? `Now ${s.cpu}%: heavily loaded.` : s.cpu >= 50 ? `Now ${s.cpu}%: moderately busy.` : `Now ${s.cpu}%: light load.`],
       thermal: s => ["Thermal pressure", "How hard macOS is managing heat. Anything above Nominal can slow the CPU.", THERMAL_NOW[s.thermal]],
       cpuSpark: s => ["CPU, last 2 minutes", "One sample per second; oldest on the left, now on the right. Full height = 100%."],
-      memTitle: s => ["Memory", "RAM use and how hard macOS is working to free memory. The tint follows memory pressure."],
-      ramPct: s => ["RAM in use", "App memory + wired + compressed, as a share of installed RAM. Cached files don't count; macOS frees them on demand.",
-        `${s.ramUsed.toFixed(1)} of ${s.ramTotal} GB in use. Compressed: ${s.compressed}% of RAM.`],
-      pressure: s => ["Memory pressure", "macOS's own measure of memory strain. More telling than RAM %: a full RAM can still be Normal.", PRESSURE_NOW[s.memPressure](s)],
+      memTitle: s => memAll(s),
+      ramPct: s => memAll(s),
+      pressure: s => memAll(s),
       swapIO: s => ["Swap I/O", "Memory paged between RAM and the SSD each second (swap in + out).",
         s.swapIO < 0.1 ? "Now 0 MB/s: everything fits in RAM." : s.swapIO < 10 ? `Now ${fmtIO(s.swapIO)}: light paging; usually unnoticeable.` : `Now ${fmtIO(s.swapIO)}: heavy paging; expect the Mac to feel sluggish.`],
       swapGB: s => ["Swap used", "Memory currently parked on the SSD because it didn't fit in RAM. Shown only on Warning or Critical.",
@@ -454,6 +451,22 @@
       memSpark: s => ["Swap I/O, last 2 minutes", "One sample per second; oldest on the left. Log scale, so small bursts still show; full height ≈ 256 MB/s. Flat = no swapping."],
       dot: s => ["Status", "Green: fine. Amber: worth watching. Red: act now."]
     };
+    // One tooltip for the MEMORY title, the RAM % and the pressure word: numbers first, short words.
+    const PRESSURE_SAYS = [
+      s => "Plenty of memory.",
+      s => `Compressing and swapping (${s.swapGB.toFixed(1)} GB); apps may slow.`,
+      s => `Leaning on swap (${s.swapGB.toFixed(1)} GB); quit something big.`
+    ];
+    function memAll(s) {
+      const comp = s.compressed / 100 * s.ramTotal, app = s.ramUsed - s.wired - comp;
+      const free = s.ramTotal - s.ramUsed, freePct = Math.round(free / s.ramTotal * 100);
+      return ["", "",
+        `RAM in use: ${s.memPct}%, ${s.ramUsed.toFixed(1)} of ${s.ramTotal} GB<br/>`
+        + `App memory: ${app.toFixed(1)} GB<br/>Wired (OS): ${s.wired.toFixed(1)} GB<br/>`
+        + `Compressed: ${comp.toFixed(1)} GB (${s.compressed}%)<br/>Free: ${free.toFixed(1)} GB (${freePct}%)`
+        + `<span class="tip-procs"><b>Pressure: ${PRESSURE[s.memPressure]}</b><br/>${PRESSURE_SAYS[s.memPressure](s)}</span>`
+        + `<span class="tip-procs"><b>Top user apps:</b><br/>${s.procs.map(([n, g]) => `${n} — ${g.toFixed(1)} GB`).join("<br/>")}</span>`];
+    }
     function tipFor(key, s, content, right = false, style = "") {
       const [title, body, now] = T[key](s);
       return tip(content, title, body, now, right, style);

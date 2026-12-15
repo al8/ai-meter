@@ -50,6 +50,7 @@ public final class SystemMetricsSampler {
         var usedGB = 0.0
         var memPercent = 0
         var compressedPercent = 0
+        var appGB = 0.0, wiredGB = 0.0, compressedGB = 0.0
         var swapIOMbps = 0.0
 
         if let vm = readVmStats() {
@@ -60,6 +61,9 @@ public final class SystemMetricsSampler {
             let usedPages = appPages + UInt64(vm.wire_count) + UInt64(vm.compressor_page_count)
             let usedBytes = usedPages * pageSize
             usedGB = Double(usedBytes) / Self.bytesPerGiB
+            appGB = Double(appPages * pageSize) / Self.bytesPerGiB
+            wiredGB = Double(UInt64(vm.wire_count) * pageSize) / Self.bytesPerGiB
+            compressedGB = Double(UInt64(vm.compressor_page_count) * pageSize) / Self.bytesPerGiB
 
             if totalBytes > 0 {
                 memPercent = Int((Double(usedBytes) / Double(totalBytes) * 100).rounded())
@@ -90,7 +94,10 @@ public final class SystemMetricsSampler {
             memoryTotalGB: totalGB,
             memoryPercent: memPercent,
             swapUsedGB: swapUsedGB,
-            compressedPercent: compressedPercent
+            compressedPercent: compressedPercent,
+            appMemoryGB: appGB,
+            wiredGB: wiredGB,
+            compressedGB: compressedGB
         )
     }
 

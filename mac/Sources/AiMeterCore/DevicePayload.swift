@@ -146,6 +146,11 @@ public struct SystemMetrics: Equatable, Sendable {
     public let memoryPercent: Int
     public let swapUsedGB: Double
     public let compressedPercent: Int
+    /// The parts of `memoryUsedGB`, for the Memory tooltip: app memory,
+    /// wired (kept by the OS) and compressed. Not sent to the display.
+    public let appMemoryGB: Double
+    public let wiredGB: Double
+    public let compressedGB: Double
 
     public init(
         cpuPercent: Int,
@@ -156,7 +161,10 @@ public struct SystemMetrics: Equatable, Sendable {
         memoryTotalGB: Double,
         memoryPercent: Int,
         swapUsedGB: Double,
-        compressedPercent: Int
+        compressedPercent: Int,
+        appMemoryGB: Double = 0,
+        wiredGB: Double = 0,
+        compressedGB: Double = 0
     ) {
         self.cpuPercent = cpuPercent
         self.thermalLevel = thermalLevel
@@ -167,6 +175,9 @@ public struct SystemMetrics: Equatable, Sendable {
         self.memoryPercent = memoryPercent
         self.swapUsedGB = swapUsedGB
         self.compressedPercent = compressedPercent
+        self.appMemoryGB = appMemoryGB
+        self.wiredGB = wiredGB
+        self.compressedGB = compressedGB
     }
 }
 
