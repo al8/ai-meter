@@ -113,6 +113,15 @@ private func date(_ iso: String) -> Date { UsageParser.parseDate(iso)! }
         #expect(Format.duration(-5) == "<1m")
     }
 
+    @Test func ages() {
+        #expect(Format.age(-3) == "just now")
+        #expect(Format.age(4.9) == "just now")
+        #expect(Format.age(16) == "16s ago")
+        #expect(Format.age(59.9) == "59s ago")
+        #expect(Format.age(126) == "2m ago")
+        #expect(Format.age(3600 + 12 * 60) == "1h 12m ago")
+    }
+
     @Test func percents() {
         #expect(Format.percent(0.9536) == "95%")
         #expect(Format.percent(0.995) == "99%")

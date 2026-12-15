@@ -10,7 +10,7 @@ struct UsagePanel: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
                 header
                 content(now: context.date)
                 if let display { DisplayStatus(link: display) }
@@ -18,7 +18,7 @@ struct UsagePanel: View {
                 FooterView(store: store, loginItem: loginItem)
             }
             .padding(14)
-            .frame(width: 320)
+            .frame(width: 340)
         }
         .task { await store.refreshIfOlder(than: 20) }
     }
@@ -48,27 +48,25 @@ struct UsagePanel: View {
     }
 }
 
-/// One provider: its name, when it was read, and its groups.
+/// One unified card per provider: header + model tooltip + compact age,
+/// segmented switcher when a provider has multiple groups (Antigravity),
+/// and side-by-side 5-hour/Weekly bars for the active group.
 struct ProviderSection: View {
     let source: ProviderState
     let now: Date
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(source.provider.displayName).font(.subheadline.weight(.semibold))
-                Spacer()
-                if let fetched = source.report?.fetchedAt {
-                    (Text("Updated ") + Text(fetched, style: .relative) + Text(" ago"))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
+            headerRow
             if let report = source.report {
                 if let error = source.error {
                     Banner(text: "Couldn't refresh: \(error.summary)", systemImage: "exclamationmark.triangle.fill")
                 }
-                ForEach(report.groups) { group in
-                    GroupCard(group: group, now: now)
+                if report.groups.count > 1 {
+                    groupSwitcher(groups: report.groups)
+                }
+                if let active = source.selectedGroup {
+                    GroupCard(group: active, now: now)
                 }
             } else if let error = source.error {
                 ErrorView(error: error)
@@ -77,8 +75,98 @@ struct ProviderSection: View {
                     ProgressView().controlSize(.small)
                     Text("Reading usage…").foregroundStyle(.secondary)
                 }
-                .frame(maxWidth: .infinity, minHeight: 60)
+                .frame(maxWidth: .infinity, minHeight: 44)
             }
         }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quinary, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(alignment: .topLeading) {
+            if source.showingModelsInfo, let models = source.selectedGroup?.models, !models.isEmpty {
+                Text(models.joined(separator: ", "))
+                    .font(.caption)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: 280, alignment: .leading)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(.primary.opacity(0.14), lineWidth: 0.5)
+                    )
+                    .shadow(color: .black.opacity(0.22), radius: 6, y: 3)
+                    .padding(.top, 32)
+                    .padding(.leading, 10)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.12), value: source.showingModelsInfo)
+    }
+
+    private var headerRow: some View {
+        HStack(alignment: .center, spacing: 6) {
+            Text(source.provider.displayName)
+                .font(.headline)
+            if let models = source.selectedGroup?.models, !models.isEmpty {
+                Image(systemName: "info.circle")
+                    .font(.subheadline)
+                    .foregroundStyle(source.showingModelsInfo ? .primary : .secondary)
+                    .contentShape(Rectangle())
+                    .onHover { hovering in
+                        source.showingModelsInfo = hovering
+                    }
+            }
+            Spacer()
+            if let fetched = source.report?.fetchedAt {
+                Text(Format.age(now.timeIntervalSince(fetched)))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+        }
+    }
+
+    private func groupSwitcher(groups: [QuotaGroup]) -> some View {
+        let activeID = source.selectedGroup?.id
+        return HStack(spacing: 2) {
+            ForEach(groups) { group in
+                let isSelected = group.id == activeID
+                let alert = GroupCard.alertTint(for: group, now: now)
+                let fiveHour = group.fiveHour?.current(at: now)
+                Button {
+                    source.selectedGroupID = group.id
+                } label: {
+                    HStack(spacing: 5) {
+                        if let alert {
+                            Circle()
+                                .fill(alert)
+                                .frame(width: 7, height: 7)
+                        }
+                        Text(group.shortName)
+                            .lineLimit(1)
+                        if let fiveHour {
+                            Text(Format.percent(fiveHour.remaining))
+                                .monospacedDigit()
+                                .foregroundStyle(alert ?? (isSelected ? .primary : .secondary))
+                        }
+                    }
+                    .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? .primary : .secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 5)
+                    .padding(.horizontal, 6)
+                    .background(
+                        isSelected ? AnyShapeStyle(.background) : AnyShapeStyle(.clear),
+                        in: RoundedRectangle(cornerRadius: 6)
+                    )
+                    .shadow(color: isSelected ? .black.opacity(0.12) : .clear, radius: 1, y: 0.5)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
     }
 }

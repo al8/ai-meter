@@ -3,6 +3,7 @@
 Living design reference for the **480×480 Waveshare ESP32-C6-Touch-AMOLED-2.16** display (`firmware/src/ui.cpp`, `firmware/src/main.cpp`). Interactive browser playgrounds live in `docs/mockups/`:
 - `docs/mockups/summary-screen.html` — Summary screen (screen 0)
 - `docs/mockups/system-screen.html` — Mac System screen (screen 1)
+- `docs/mockups/menubar-popover.html` — macOS menu bar popover (Option C1, 4 consumption states)
 
 ---
 
@@ -63,6 +64,16 @@ Two stacked full-width cards (`432 px` wide) under the header (`"System"` + cloc
 - **Bullet glyph (`•` vs `·`):** `lv_font_montserrat_16` only compiles `0x20-0x7F, 0xB0, 0x2022`. Always use **`•` (`U+2022`)**, never `·` (`U+00B7`) which renders as a missing-glyph rectangle on the AMOLED.
 - **Logos:** Real brand logos are compiled C bitmaps in `firmware/src/sources.h` (`kSources[i]->logo`, 48×44). Reuse and scale them with `lv_img_set_zoom` rather than drawing placeholder text/icons.
 - **Flash safety:** Always verify `esptool flash-id` before flashing — AiMeter is the **16 MB ESP32-C6 (QFN40)** (base MAC `d4:05:92:b9:16:9c`), whereas the 8 MB board is `esp32-cpu-monitor`.
+
+---
+
+## macOS Menu Bar Popover (Option C1 — `mac/Sources/AiMeter/Views/`)
+
+Compact `340 px` wide popover (~55% shorter than the original ~700 px layout), previewed across 4 consumption states in `docs/mockups/menubar-popover.html`:
+- **Two unified provider cards:** One **Antigravity** card (grouping **Gemini** and **Claude/GPT**) and one **Claude Code** card (dropping the redundant `"Plan"` sub-header).
+- **Segmented Antigravity switcher with inactive-tab alerts:** Native segmented tabs (`.subheadline`, `Gemini 75%` | `Claude/GPT 100%`) expand one pool at a time; any tab whose 5-hour or Weekly bucket is amber or red shows a `7 px` colored alert dot + tinted `%` so low quotas stay visible even when that tab is inactive.
+- **Side-by-side 5-hour & Weekly bars:** Two equal columns (`8 px` bar height + pace marker, `.caption` labels & details, `.subheadline` `%`) inside each card, using exact `AiMeterCore` tint rules (red when exhausted or `< 20%`, amber when ahead of pace or `< 50%`, else blue/green).
+- **Compact copy & instant hover details:** Short 2-column detail strings (`Ahead · 2h 54m`, `Used up · 1h 42m`, `Not started`, or `2h 55m`, tinted on amber/red) with full explanations on bar hover; truncated model lists moved to an instant (`0.12s` fade) `.onHover` `.regularMaterial` overlay pill on `(i)`; compact `Format.age` timestamps (`just now`, `16s ago`, `2m ago`).
 
 ---
 

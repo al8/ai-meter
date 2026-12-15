@@ -17,6 +17,19 @@ final class ProviderState: Identifiable {
     fileprivate(set) var lastAttempt: Date?
     /// Set when the source asked us to wait (rate limited).
     @ObservationIgnored fileprivate var notBefore: Date?
+    /// The group currently selected in the panel's segmented switcher, or nil for the first.
+    var selectedGroupID: String?
+    /// Whether the provider's model-list hover tooltip is currently shown.
+    var showingModelsInfo = false
+
+    /// Resolves `selectedGroupID` against the latest report, falling back to the first group.
+    var selectedGroup: QuotaGroup? {
+        guard let groups = report?.groups else { return nil }
+        if let id = selectedGroupID, let match = groups.first(where: { $0.id == id }) {
+            return match
+        }
+        return groups.first
+    }
 
     init(_ provider: any UsageProvider) {
         self.provider = provider

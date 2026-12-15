@@ -1,29 +1,19 @@
 import AiMeterCore
 import SwiftUI
 
+/// Side-by-side 5-hour and Weekly quota columns rendered inside a provider's
+/// unified card.
 struct GroupCard: View {
     let group: QuotaGroup
     let now: Date
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(group.shortName).font(.subheadline.weight(.semibold))
-                if !group.models.isEmpty {
-                    Text(group.models.joined(separator: ", "))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
+        HStack(alignment: .top, spacing: 10) {
             ForEach(orderedBuckets) { bucket in
-                BucketRow(bucket: bucket.current(at: now), pace: bucket.pace(at: now), now: now)
+                BucketColumn(bucket: bucket.current(at: now), pace: bucket.pace(at: now), now: now)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quinary, in: RoundedRectangle(cornerRadius: 10))
     }
 
     /// The 5-hour limit first: it's the one that runs out within a sitting.
@@ -38,21 +28,37 @@ struct GroupCard: View {
         case .other: 2
         }
     }
+
+    /// Worst alert tint across all buckets in a group (red > orange > nil),
+    /// used to badge Antigravity's segmented tabs even when inactive.
+    static func alertTint(for group: QuotaGroup, now: Date) -> Color? {
+        var worst: Color?
+        for raw in group.buckets {
+            let b = raw.current(at: now)
+            let p = raw.pace(at: now)
+            if p == .exhausted || b.remaining < 0.2 { return .red }
+            if p == .ahead || b.remaining < 0.5 { worst = .orange }
+        }
+        return worst
+    }
 }
 
-struct BucketRow: View {
+struct BucketColumn: View {
     let bucket: Bucket
     let pace: Pace
     let now: Date
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(bucket.window.label).font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Text("\(Format.percent(bucket.remaining)) left")
-                    .font(.callout.weight(.medium))
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(bucket.window.label)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 2)
+                Text(Format.percent(bucket.remaining))
+                    .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
+                    .foregroundStyle(isAlert ? tint : .primary)
             }
             QuotaBar(
                 remaining: bucket.remaining,
@@ -61,8 +67,17 @@ struct BucketRow: View {
                 tint: tint
             )
             .help(barHelp)
-            Text(detail).font(.caption2).foregroundStyle(.secondary)
+            Text(detail)
+                .font(.caption)
+                .fontWeight(isAlert ? .medium : .regular)
+                .foregroundStyle(isAlert ? tint : .secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
         }
+    }
+
+    private var isAlert: Bool {
+        pace == .exhausted || bucket.remaining < 0.2 || pace == .ahead || bucket.remaining < 0.5
     }
 
     /// The same colours and rules as the desk display (firmware/src/ui.cpp):
@@ -93,14 +108,15 @@ struct BucketRow: View {
         }
     }
 
+    /// Compact copy sized for the 2-column layout; full explanation lives in `barHelp`.
     private var detail: String {
-        let reset = bucket.resetsAt.map { "resets in \(Format.duration($0.timeIntervalSince(now)))" }
+        let dur = bucket.resetsAt.map { Format.duration($0.timeIntervalSince(now)) }
         switch pace {
-        case .notStarted: return "Not started: full until you use it"
-        case .exhausted: return "Used up" + (reset.map { ", \($0)" } ?? "")
-        case .ahead: return "Ahead of pace" + (reset.map { ", \($0)" } ?? "")
-        case .onPace: return reset.map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? ""
-        case .unknown: return "Reset time unknown"
+        case .notStarted: return "Not started"
+        case .exhausted: return dur.map { "Used up · \($0)" } ?? "Used up"
+        case .ahead: return dur.map { "Ahead · \($0)" } ?? "Ahead of pace"
+        case .onPace: return dur ?? ""
+        case .unknown: return "Reset unknown"
         }
     }
 }
@@ -111,7 +127,7 @@ struct QuotaBar: View {
     let tint: Color
 
     /// Every bar is this tall, with or without a pace marker.
-    static let height: CGFloat = 12
+    static let height: CGFloat = 8
 
     var body: some View {
         GeometryReader { geo in
@@ -130,12 +146,12 @@ struct QuotaBar: View {
                     if let paceMark {
                         RoundedRectangle(cornerRadius: 1)
                             .fill(.primary.opacity(0.75))
-                            .frame(width: 2)
+                            .frame(width: 2, height: Self.height + 3)
                             .offset(x: min(max(width * paceMark - 1, 0), width - 2))
                     }
                 }
         }
         .frame(height: Self.height)
-        .padding(.vertical, 3)
+        .padding(.vertical, 2)
     }
 }

@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AiMeter Menu Bar Popover — Option C1 Under Higher Consumption</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --pop-bg: #ececee;
+      --pop-border: rgba(0, 0, 0, 0.14);
+      --pop-shadow: 0 18px 44px rgba(0, 0, 0, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+      --card-bg: rgba(0, 0, 0, 0.055);
+      --card-border: rgba(0, 0, 0, 0.06);
+      --divider: rgba(0, 0, 0, 0.09);
+      --track: rgba(0, 0, 0, 0.13);
+      --text: #1c1c1e;
+      --muted: #5e5e64;
+      --seg-bg: rgba(0, 0, 0, 0.075);
+      --seg-active: #ffffff;
+      --seg-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+      --pace: #1c1c1e;
+      --btn-bg: rgba(0, 0, 0, 0.08);
+      --blue: #007aff;
+      --green: #28cd41;
+      --amber: #e07b00;
+      --red: #e02e24;
+    }
+    .dark-pop {
+      --pop-bg: #262629;
+      --pop-border: rgba(255, 255, 255, 0.14);
+      --pop-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+      --card-bg: rgba(255, 255, 255, 0.065);
+      --card-border: rgba(255, 255, 255, 0.07);
+      --divider: rgba(255, 255, 255, 0.10);
+      --track: rgba(255, 255, 255, 0.16);
+      --text: #f5f5f7;
+      --muted: #a1a1a8;
+      --seg-bg: rgba(255, 255, 255, 0.085);
+      --seg-active: rgba(255, 255, 255, 0.18);
+      --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --pace: #ffffff;
+      --btn-bg: rgba(255, 255, 255, 0.12);
+      --blue: #0a84ff;
+      --green: #30d158;
+      --amber: #ff9f0a;
+      --red: #ff453a;
+    }
+
+    .popover {
+      width: 340px;
+      background: var(--pop-bg);
+      color: var(--text);
+      border: 1px solid var(--pop-border);
+      border-radius: 14px;
+      box-shadow: var(--pop-shadow);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+      font-size: 13px;
+      line-height: 1.35;
+      padding: 14px;
+      user-select: none;
+    }
+    .pop-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--track);
+      position: relative;
+      overflow: visible;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      min-width: 0;
+    }
+    .bar-pace {
+      position: absolute;
+      top: -1.5px;
+      width: 2px;
+      height: calc(100% + 3px);
+      background: var(--pace);
+      opacity: 0.72;
+      border-radius: 1px;
+    }
+    .info-tip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--seg-bg);
+      cursor: default;
+      flex-shrink: 0;
+    }
+    .info-tip .tip-box {
+      display: none;
+      position: absolute;
+      left: 0;
+      top: 19px;
+      z-index: 40;
+      width: 225px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: #1c1c1e;
+      color: #f5f5f7;
+      font-size: 10.5px;
+      font-weight: 400;
+      line-height: 1.35;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+    }
+    .info-tip:hover .tip-box { display: block; }
+    .seg-wrap {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px;
+      background: var(--seg-bg);
+      padding: 2px;
+      border-radius: 8px;
+    }
+    .seg-btn {
+      padding: 5px 6px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--muted);
+      text-align: center;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.12s ease;
+    }
+    .seg-btn.active {
+      background: var(--seg-active);
+      color: var(--text);
+      font-weight: 600;
+      box-shadow: var(--seg-shadow);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .quit-btn {
+      background: var(--btn-bg);
+      color: var(--text);
+      padding: 2.5px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-6 m-0">
+  <div class="max-w-7xl mx-auto space-y-6">
+    <!-- Top Controls -->
+    <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-lg font-semibold tracking-tight">Option C1 — Consumption &amp; Alert States</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+          Uses exact <code>AiMeterCore</code> tint rules (&lt; 20% or exhausted = red; ahead of pace or &lt; 50% = amber; else blue/green). Tab percentages and a tiny alert dot tint automatically so low quotas stay visible even on the inactive tab.
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="theme-toggle" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer">
+          Switch to Dark Mode
+        </button>
+      </div>
+    </div>
+
+    <div id="grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-8 items-start"></div>
+  </div>
+
+  <script>
+    const MODELS = {
+      gemini: "Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen, Orchestrator (Neon), Orchestrator (Carbon), Orchestrator (Hydrogen)",
+      cgpt: "Claude Opus 5.5, Claude Sonnet 5.5"
+    };
+
+    // Exact AiMeterCore tint logic: red (<20% or exhausted), amber (ahead or <50%), else blue/green.
+    function bucketColor(b, isWeekly) {
+      if (b.exhausted || b.pct < 20) return "--red";
+      if (b.ahead || b.pct < 50) return "--amber";
+      return isWeekly ? "--green" : "--blue";
+    }
+    function poolAlertColor(p) {
+      const c5 = bucketColor(p.h5, false), cw = bucketColor(p.wk, true);
+      if (c5 === "--red" || cw === "--red") return "--red";
+      if (c5 === "--amber" || cw === "--amber") return "--amber";
+      return null;
+    }
+
+    const SCENARIOS = [
+      {
+        key: "healthy",
+        title: "1. Healthy / On Pace",
+        desc: "Normal baseline: blue 5h, green Weekly, neutral segmented tabs.",
+        agyUpdated: "16s ago",
+        ccUpdated: "2m ago",
+        agy: {
+          gemini: {
+            h5: { pct: 75, pace: 58, detail: "2h 55m" },
+            wk: { pct: 74, pace: 74, detail: "5d 4h" }
+          },
+          cgpt: {
+            h5: { pct: 100, pace: null, detail: "Not started" },
+            wk: { pct: 87, pace: 40, detail: "2d 18h" }
+          }
+        },
+        cc: {
+          h5: { pct: 99, pace: 78, detail: "3h 54m" },
+          wk: { pct: 100, pace: 88, detail: "6d 3h" }
+        }
+      },
+      {
+        key: "ahead",
+        title: "2. Ahead of Pace (Amber)",
+        desc: "Heavy coding session: compact 'Ahead · 2h 18m' text fits cleanly in 2 columns.",
+        agyUpdated: "12s ago",
+        ccUpdated: "1m ago",
+        agy: {
+          gemini: {
+            h5: { pct: 34, pace: 58, ahead: true, detail: "Ahead · 2h 54m" },
+            wk: { pct: 42, pace: 61, ahead: true, detail: "Ahead · 4d 6h" }
+          },
+          cgpt: {
+            h5: { pct: 48, pace: 70, ahead: true, detail: "Ahead · 3h 30m" },
+            wk: { pct: 68, pace: 45, detail: "3d 2h" }
+          }
+        },
+        cc: {
+          h5: { pct: 41, pace: 66, ahead: true, detail: "Ahead · 3h 18m" },
+          wk: { pct: 72, pace: 60, detail: "4d 5h" }
+        }
+      },
+      {
+        key: "critical",
+        title: "3. Exhausted & Critical (Red)",
+        desc: "0% used up on Gemini 5h, <20% on Weekly & Claude Code. High-contrast red alerts.",
+        agyUpdated: "8s ago",
+        ccUpdated: "42s ago",
+        agy: {
+          gemini: {
+            h5: { pct: 0, pace: 34, exhausted: true, detail: "Used up · 1h 42m" },
+            wk: { pct: 12, pace: 44, ahead: true, detail: "Ahead · 3d 1h" }
+          },
+          cgpt: {
+            h5: { pct: 18, pace: 50, ahead: true, detail: "Ahead · 2h 30m" },
+            wk: { pct: 35, pace: 48, ahead: true, detail: "Ahead · 3d 8h" }
+          }
+        },
+        cc: {
+          h5: { pct: 8, pace: 42, ahead: true, detail: "Ahead · 2h 06m" },
+          wk: { pct: 19, pace: 55, ahead: true, detail: "Ahead · 3d 20h" }
+        }
+      },
+      {
+        key: "inactiveAlert",
+        title: "4. Inactive-Tab Alert",
+        desc: "Gemini is healthy (selected), while Claude/GPT is nearly out — red dot + tinted % warns you without clicking.",
+        agyUpdated: "19s ago",
+        ccUpdated: "58s ago",
+        agy: {
+          gemini: {
+            h5: { pct: 82, pace: 64, detail: "3h 12m" },
+            wk: { pct: 79, pace: 70, detail: "4d 22h" }
+          },
+          cgpt: {
+            h5: { pct: 11, pace: 48, ahead: true, detail: "Ahead · 2h 24m" },
+            wk: { pct: 24, pace: 40, ahead: true, detail: "Ahead · 2d 19h" }
+          }
+        },
+        cc: {
+          h5: { pct: 64, pace: 55, detail: "2h 45m" },
+          wk: { pct: 46, pace: 62, ahead: true, detail: "Ahead · 4d 8h" }
+        }
+      }
+    ];
+
+    let darkMode = false;
+    const tabs = { healthy: "gemini", ahead: "gemini", critical: "gemini", inactiveAlert: "gemini" };
+
+    function iconRefresh() {
+      return `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.75"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`;
+    }
+    function iconDisplay() {
+      return `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.75"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`;
+    }
+    function infoTip(text) {
+      return `<span class="info-tip">i<span class="tip-box">${text}</span></span>`;
+    }
+
+    function barMiniCol(label, b, isWeekly) {
+      const col = bucketColor(b, isWeekly);
+      const isAlert = col === "--red" || col === "--amber";
+      const pctStyle = isAlert ? `color:var(${col});` : "";
+      const detailStyle = isAlert ? `color:var(${col});font-weight:500;` : `color:var(--muted);`;
+      return `
+        <div class="space-y-1.5 min-w-0">
+          <div class="flex items-baseline justify-between gap-1" style="font-size:12px;">
+            <span style="color:var(--muted);font-weight:500;">${label}</span>
+            <span style="font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;${pctStyle}">${b.pct}%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${b.pct}%;background:var(${col});"></div>
+            ${b.pace !== null ? `<div class="bar-pace" style="left:calc(${b.pace}% - 1px);"></div>` : ''}
+          </div>
+          <div class="truncate" style="font-size:11.5px;${detailStyle}">${b.detail}</div>
+        </div>
+      `;
+    }
+
+    function tabBtn(scKey, poolKey, label, poolData, active) {
+      const alertCol = poolAlertColor(poolData);
+      const dot = alertCol ? `<span class="dot" style="background:var(${alertCol});"></span>` : "";
+      const pctColor = alertCol ? `style="color:var(${alertCol});font-weight:600;"` : "";
+      return `
+        <button class="seg-btn ${active ? 'active' : ''}" data-sc="${scKey}" data-tab="${poolKey}">
+          ${dot}
+          <span>${label}</span>
+          <span ${pctColor}>${poolData.h5.pct}%</span>
+        </button>
+      `;
+    }
+
+    function renderScenario(sc) {
+      const t = tabs[sc.key];
+      const d = sc.agy[t];
+      return `
+        <div class="popover ${darkMode ? 'dark-pop' : ''}">
+          <div class="flex items-center justify-between mb-2">
+            <span style="font-size:13px;font-weight:700;letter-spacing:-0.01em;">AI usage</span>
+            ${iconRefresh()}
+          </div>
+
+          <div class="space-y-2">
+            <!-- Unified Antigravity Card -->
+            <div class="pop-card space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-1.5">
+                  <span style="font-size:14px;font-weight:700;">Antigravity</span>
+                  ${infoTip(MODELS[t])}
+                </div>
+                <span style="font-size:11.5px;color:var(--muted);">${sc.agyUpdated}</span>
+              </div>
+              <div class="seg-wrap">
+                ${tabBtn(sc.key, "gemini", "Gemini", sc.agy.gemini, t === "gemini")}
+                ${tabBtn(sc.key, "cgpt", "Claude/GPT", sc.agy.cgpt, t === "cgpt")}
+              </div>
+              <div class="grid grid-cols-2 gap-2.5 pt-0.5">
+                ${barMiniCol("5-hour", d.h5, false)}
+                ${barMiniCol("Weekly", d.wk, true)}
+              </div>
+            </div>
+
+            <!-- Unified Claude Code Card -->
+            <div class="pop-card space-y-2">
+              <div class="flex items-baseline justify-between">
+                <span style="font-size:14px;font-weight:700;">Claude Code</span>
+                <span style="font-size:11.5px;color:var(--muted);">${sc.ccUpdated}</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                ${barMiniCol("5-hour", sc.cc.h5, false)}
+                ${barMiniCol("Weekly", sc.cc.wk, true)}
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-2.5 pt-2 space-y-1.5" style="border-top:1px solid var(--divider);">
+            <div class="flex items-center gap-1.5" style="font-size:11px;color:var(--muted);">
+              ${iconDisplay()}
+              <span>Display: AiMeter connected</span>
+            </div>
+            <div class="flex items-center justify-between pt-0.5">
+              <label class="flex items-center gap-1.5" style="font-size:11px;color:var(--muted);">
+                <span style="width:12px;height:12px;border-radius:3px;border:1px solid var(--divider);background:var(--card-bg);display:inline-block;"></span>
+                <span>Start at login</span>
+              </label>
+              <span class="quit-btn">Quit</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      const grid = document.getElementById("grid");
+      grid.innerHTML = SCENARIOS.map(sc => `
+        <div class="flex flex-col items-center space-y-2.5">
+          <div class="w-[324px] space-y-0.5">
+            <h2 class="text-xs font-semibold">${sc.title}</h2>
+            <p class="text-[11px] text-[var(--muted-foreground)] leading-snug">${sc.desc}</p>
+          </div>
+          ${renderScenario(sc)}
+        </div>
+      `).join("");
+
+      grid.querySelectorAll("[data-sc]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          tabs[btn.dataset.sc] = btn.dataset.tab;
+          renderAll();
+        });
+      });
+    }
+
+    const themeBtn = document.getElementById("theme-toggle");
+    themeBtn.addEventListener("click", () => {
+      darkMode = !darkMode;
+      themeBtn.textContent = darkMode ? "Switch to Light Mode" : "Switch to Dark Mode";
+      renderAll();
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

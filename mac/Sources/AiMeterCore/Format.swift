@@ -15,6 +15,14 @@ public enum Format {
         return h == 0 ? "\(days)d" : "\(days)d \(h)h"
     }
 
+    /// Compact age since a reading: "just now", "16s ago", "2m ago", "1h 12m ago".
+    public static func age(_ seconds: TimeInterval) -> String {
+        let secs = Int(max(seconds, 0).rounded(.down))
+        if secs < 5 { return "just now" }
+        if secs < 60 { return "\(secs)s ago" }
+        return "\(duration(seconds)) ago"
+    }
+
     /// Whole percent, rounded down so a nearly empty bucket never reads
     /// as more than it holds (0.995 → "99%", not "100%").
     public static func percent(_ fraction: Double) -> String {

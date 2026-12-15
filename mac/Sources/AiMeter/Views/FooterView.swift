@@ -14,7 +14,7 @@ struct FooterView: View {
                         set: { loginItem.setEnabled($0) }
                     ))
                     .toggleStyle(.checkbox)
-                    .font(.caption)
+                    .font(.subheadline)
                 }
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
