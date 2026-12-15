@@ -31,7 +31,10 @@ private struct CpuBubble: View {
                 if let metrics {
                     Text(SystemReading.thermalName(thermal))
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(thermalTint)
+                        // Tinted only when raised: green on the grey capsule
+                        // was hard to read, and Memory's word is untinted at
+                        // Normal too.
+                        .foregroundStyle(thermal >= 1 ? AnyShapeStyle(thermalTint) : AnyShapeStyle(.primary))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 1)
                         .background(thermal >= 1 ? AnyShapeStyle(thermalTint.opacity(0.2)) : AnyShapeStyle(.quaternary),

@@ -475,7 +475,7 @@
             ${sparkBand(spark(s.cpuHist.map(v => v / 100), cC), "cpuSpark", s, false)}
             <div class="relative flex items-center justify-between">
               ${tipFor("cpuTitle", s, `<span class="sys-title">CPU</span>`)}
-              ${tipFor("thermal", s, `<span class="sys-pill" style="${pillBg}color:var(${tC});">${THERMAL[s.thermal]}</span>`, true)}
+              ${tipFor("thermal", s, `<span class="sys-pill" style="${pillBg}color:${s.thermal >= 1 ? `var(${tC})` : "var(--text)"};">${THERMAL[s.thermal]}</span>`, true)}
             </div>
             <div class="relative flex">
               ${tipFor("cpuPct", s, `${s.cpu}%`, false, "font-size:22px;font-weight:700;line-height:1;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;")}
