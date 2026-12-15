@@ -40,7 +40,8 @@ Top-to-bottom layout:
 3. **Two side-by-side System bubbles** (`210×138`, at `y = 286`, `12 px` gap):
    - **Left — CPU (`x = 24`):** `"CPU"` title top-left, thermal pill top-right, 48 pt `%` left, full-bleed `210×96` bottom-aligned 2-minute (120-point) `lv_chart` sparkline backdrop (no `"2m"` label). Colored 2 px border when thermal is above Nominal.
    - **Right — Memory (`x = 246`):** `"MEMORY"` title top-left, bright `#E5E5EA` RAM `%` top-right, 28 pt pressure word (`Normal`/`Warning`/`Critical`), bottom-left Swap I/O (`0 MB/s` in `#E5E5EA`, `#FFFFFF` when active ≥ 1 MB/s), bottom-right conditional `Swap X.XG` shown **only** when `memPressure >= 1` (Warning/Critical), over a full-bleed `210×96` bottom-aligned 2-minute log-scaled Swap I/O sparkline backdrop. Colored 2 px border on Warning/Critical.
-4. **Footer (`summary.status`):** Intentionally **blank when healthy** (no `"Updated ..."` footer — stale AI cards dim instead). Only renders in amber for real problems (`Waiting for the Mac`, `Mac disconnected`, or `<Source> • <error>`).
+   - **Stale / missing Mac stats (`> 10 s` or disconnected):** Both CPU & Memory bubbles dim to `LV_OPA_40`, clear warning borders, and display `?%`, `Unknown` (thermal & pressure), and `? MB/s`.
+4. **Footer (`summary.status`):** Intentionally **blank when healthy** (no `"Updated ..."` footer). Renders in amber in priority order: `Waiting for Mac` → `Mac disconnected` → `Syncing with Mac...` → `No data from Mac` → `Mac stats stale` → `<Source>  •  <error>` → `AI usage stale` / `<Source> stale`.
 
 ---
 

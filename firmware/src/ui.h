@@ -30,6 +30,10 @@ void ui_show(int source, const aimeter::Reading& reading, uint32_t nowMs);
 // 2-minute sparklines). Pass nullptr for `metrics` when no reading has arrived.
 void ui_show_system(const aimeter::SystemMetrics* metrics, const aimeter::SystemHistory& history);
 
+// Dims the Summary screen's CPU & Memory bubbles and shows ?/Unknown when Mac
+// system metrics are missing or stale (> 10 s), restoring full opacity when fresh.
+void ui_set_summary_system_stale(bool stale);
+
 // The header's time on every screen, e.g. "3:00 PM"; "" until the Mac has
 // sent the time.
 void ui_set_clock(const char* text);

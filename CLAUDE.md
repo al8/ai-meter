@@ -60,6 +60,8 @@ Firmware (run from `firmware/`; `pio` isn't on PATH):
   - A protocol change also goes in `docs/protocol.md`.
 - When behaviour changes, update the README (and `docs/protocol.md`) in
   the same change.
+- For UI changes, update and confirm the interactive HTML mockup in
+  `docs/mockups/` with the user before implementing in SwiftUI or LVGL.
 - `AgyCLI`, `AgyError` and `AGY_PATH` keep their names: they're about
   Antigravity's `agy` command, not the project.
 

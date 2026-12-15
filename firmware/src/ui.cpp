@@ -606,7 +606,7 @@ void ui_show(int source, const aimeter::Reading& reading, uint32_t nowMs) {
     showCard(s.weekly, nullptr);
     if (onSummary) {
       showCard(*onSummary, nullptr);
-      lv_obj_set_style_opa(onSummary->box, LV_OPA_COVER, 0);
+      lv_obj_set_style_opa(onSummary->box, LV_OPA_40, 0);
     }
     return;
   }
@@ -637,21 +637,26 @@ void ui_show_system(const aimeter::SystemMetrics* metrics, const aimeter::System
     lv_chart_set_all_value(systemScreen.swapChart, systemScreen.swapSeries, LV_CHART_POINT_NONE);
 
     // Summary bubbles
-    lv_label_set_text(summary.cpuPercent, "--%");
-    lv_label_set_text(summary.thermalLabel, "--");
+    lv_label_set_text(summary.cpuPercent, "?%");
+    lv_label_set_text(summary.thermalLabel, "Unknown");
     lv_obj_set_style_text_color(summary.thermalLabel, kSecondary, 0);
     lv_obj_set_style_bg_color(summary.thermalPill, kPill, 0);
     lv_obj_set_style_border_opa(summary.cpuCard, LV_OPA_TRANSP, 0);
-    lv_label_set_text(summary.memPercent, "--%");
-    lv_label_set_text(summary.memPressure, "--");
+    lv_obj_set_style_opa(summary.cpuCard, LV_OPA_40, 0);
+    lv_label_set_text(summary.memPercent, "?%");
+    lv_label_set_text(summary.memPressure, "Unknown");
     lv_obj_set_style_text_color(summary.memPressure, kSecondary, 0);
-    lv_label_set_text(summary.swapIo, "--");
+    lv_label_set_text(summary.swapIo, "? MB/s");
     lv_label_set_text(summary.swapUsed, "");
     lv_obj_set_style_border_opa(summary.memCard, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_opa(summary.memCard, LV_OPA_40, 0);
     lv_chart_set_all_value(summary.cpuChart, summary.cpuSeries, LV_CHART_POINT_NONE);
     lv_chart_set_all_value(summary.swapChart, summary.swapSeries, LV_CHART_POINT_NONE);
     return;
   }
+
+  lv_obj_set_style_opa(summary.cpuCard, LV_OPA_COVER, 0);
+  lv_obj_set_style_opa(summary.memCard, LV_OPA_COVER, 0);
 
   char buf[64];
   snprintf(buf, sizeof buf, "%u%%", unsigned(metrics->cpu));
@@ -780,6 +785,27 @@ void ui_set_status(int source, const char* text, bool problem) {
 }
 
 void ui_set_summary_status(const char* text, bool problem) { setStatus(summary.status, text, problem); }
+
+void ui_set_summary_system_stale(bool stale) {
+  if (!stale) {
+    lv_obj_set_style_opa(summary.cpuCard, LV_OPA_COVER, 0);
+    lv_obj_set_style_opa(summary.memCard, LV_OPA_COVER, 0);
+    return;
+  }
+  lv_label_set_text(summary.cpuPercent, "?%");
+  lv_label_set_text(summary.thermalLabel, "Unknown");
+  lv_obj_set_style_text_color(summary.thermalLabel, kSecondary, 0);
+  lv_obj_set_style_bg_color(summary.thermalPill, kPill, 0);
+  lv_obj_set_style_border_opa(summary.cpuCard, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_opa(summary.cpuCard, LV_OPA_40, 0);
+  lv_label_set_text(summary.memPercent, "?%");
+  lv_label_set_text(summary.memPressure, "Unknown");
+  lv_obj_set_style_text_color(summary.memPressure, kSecondary, 0);
+  lv_label_set_text(summary.swapIo, "? MB/s");
+  lv_label_set_text(summary.swapUsed, "");
+  lv_obj_set_style_border_opa(summary.memCard, LV_OPA_TRANSP, 0);
+  lv_obj_set_style_opa(summary.memCard, LV_OPA_40, 0);
+}
 
 void ui_set_system_status(const char* text, bool problem) { setStatus(systemScreen.status, text, problem); }
 

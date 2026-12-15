@@ -132,9 +132,10 @@
         gemini: { pct: 84, pacePos: 72, color: COL.blue, sub: "Resets in 3h 30m", wkWarn: "", stale: true },
         claude: { pct: 68, pacePos: 60, color: COL.blue, sub: "Resets in 2h 54m", wkWarn: "", stale: true },
         cpu: 31, cpuHist: [22, 25, 28, 26, 30, 34, 29, 27, 32, 30, 33, 31],
-        thermal: 0, thermalName: "Nominal",
-        memPressure: 0, memName: "Normal", memPct: 62, swapGB: "0.2",
+        thermal: 0, thermalName: "Unknown",
+        memPressure: 0, memName: "Unknown", memPct: 62, swapGB: "0.2",
         swapIO: 0, swapHist: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        sysStale: true,
         status: "Mac disconnected", statusProblem: true
       }
     };
@@ -214,28 +215,28 @@
 
         <!-- Left Bottom Bubble: CPU (B3-B full-bleed sparkline backdrop) -->
         <div class="am-card absolute overflow-hidden flex flex-col justify-between"
-             style="left:24px;top:286px;width:210px;height:138px;padding:12px 18px;border:2px solid ${s.thermal >= 1 ? tC + '88' : 'transparent'};">
-          <div class="absolute bottom-0 left-0 right-0 opacity-75 pointer-events-none">${spark(cpuN, cC, "fcpu", 210, 96)}</div>
+             style="left:24px;top:286px;width:210px;height:138px;padding:12px 18px;opacity:${s.sysStale ? 0.4 : 1};border:2px solid ${!s.sysStale && s.thermal >= 1 ? tC + '88' : 'transparent'};">
+          <div class="absolute bottom-0 left-0 right-0 opacity-75 pointer-events-none">${spark(cpuN, s.sysStale ? COL.muted : cC, "fcpu", 210, 96)}</div>
           <div class="relative flex items-center justify-between">
             <span style="font-size:13px;font-weight:600;color:#98989F;letter-spacing:0.04em;">CPU</span>
-            <span class="am-pill" style="background:${s.thermal ? tC + '35' : '#2C2C2E'};color:${tC};">${s.thermalName}</span>
+            <span class="am-pill" style="background:${!s.sysStale && s.thermal ? tC + '35' : '#2C2C2E'};color:${s.sysStale ? COL.muted : tC};">${s.sysStale ? 'Unknown' : s.thermalName}</span>
           </div>
-          <div class="relative" style="font-size:44px;font-weight:700;line-height:1;letter-spacing:-0.02em;color:#fff;">${s.cpu}%</div>
+          <div class="relative" style="font-size:44px;font-weight:700;line-height:1;letter-spacing:-0.02em;color:#fff;">${s.sysStale ? '?%' : s.cpu + '%'}</div>
           <div class="relative h-4"></div>
         </div>
 
         <!-- Right Bottom Bubble: Memory (B3-B full-bleed sparkline backdrop) -->
         <div class="am-card absolute overflow-hidden flex flex-col justify-between"
-             style="left:246px;top:286px;width:210px;height:138px;padding:12px 18px;border:2px solid ${s.memPressure >= 1 ? mC + '88' : 'transparent'};">
-          <div class="absolute bottom-0 left-0 right-0 opacity-75 pointer-events-none">${spark(swN, mC, "fmem", 210, 96)}</div>
+             style="left:246px;top:286px;width:210px;height:138px;padding:12px 18px;opacity:${s.sysStale ? 0.4 : 1};border:2px solid ${!s.sysStale && s.memPressure >= 1 ? mC + '88' : 'transparent'};">
+          <div class="absolute bottom-0 left-0 right-0 opacity-75 pointer-events-none">${spark(swN, s.sysStale ? COL.muted : mC, "fmem", 210, 96)}</div>
           <div class="relative flex items-center justify-between">
             <span style="font-size:13px;font-weight:600;color:#98989F;letter-spacing:0.04em;">MEMORY</span>
-            <span style="font-size:13px;font-weight:600;color:#E5E5EA;">${s.memPct}%</span>
+            <span style="font-size:13px;font-weight:600;color:#E5E5EA;">${s.sysStale ? '?%' : s.memPct + '%'}</span>
           </div>
-          <div class="relative" style="font-size:32px;font-weight:700;line-height:1.05;color:${mC};">${s.memName}</div>
+          <div class="relative" style="font-size:32px;font-weight:700;line-height:1.05;color:${s.sysStale ? COL.muted : mC};">${s.sysStale ? 'Unknown' : s.memName}</div>
           <div class="relative flex items-center justify-between" style="font-size:13px;font-weight:600;">
-            <span style="color:${s.swapIO >= 1 ? '#fff' : '#E5E5EA'};">${fmtIO(s.swapIO)}</span>
-            ${s.memPressure >= 1 ? `<span style="color:#E5E5EA;">Swap ${s.swapGB}G</span>` : ''}
+            <span style="color:${!s.sysStale && s.swapIO >= 1 ? '#fff' : '#E5E5EA'};">${s.sysStale ? '? MB/s' : fmtIO(s.swapIO)}</span>
+            ${!s.sysStale && s.memPressure >= 1 ? `<span style="color:#E5E5EA;">Swap ${s.swapGB}G</span>` : ''}
           </div>
         </div>
 

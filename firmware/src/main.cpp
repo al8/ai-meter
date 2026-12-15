@@ -39,6 +39,9 @@ SourceState sources[kMaxSources];
 int sourceCount = 0;
 int shownScreen = kSummaryScreen;  // as ui_show_screen numbers them
 char summaryStatus[80] = "";
+bool summaryStatusProblem = false;
+bool summarySystemStale = true;
+constexpr uint32_t kSummaryAiStaleMs = 5u * 60u * 1000u;
 
 struct SystemState {
   aimeter::SystemMetrics metrics;
@@ -111,7 +114,7 @@ void updateStatus(int i, uint32_t now) {
   if (!ble_connected()) {
     snprintf(next, sizeof next, everConnected ? "Mac disconnected" : "Waiting for the Mac");
   } else if (!s.everHeard) {
-    snprintf(next, sizeof next, "Connected  ·  waiting for a reading");
+    snprintf(next, sizeof next, "Connected  •  waiting for a reading");
   } else if (now - s.lastMessageMs > kSources[i]->staleAfterMs) {
     minutesText(now - s.lastMessageMs, "No reading for ", "", next, sizeof next);
   } else if (s.failure[0]) {
@@ -130,29 +133,62 @@ void updateStatus(int i, uint32_t now) {
   }
 }
 
-// The summary's status line, for the sources it shows: the link's state
-// if that's down; else the first problem, with its source's name; else
-// blank (no "Updated ..." footer — stale AI cards dim instead).
-void updateSummaryStatus() {
+// The summary's status line across BLE link, Mac system stats, and the first
+// two AI sources; blank when everything is healthy. Also dims Summary CPU &
+// Memory bubbles (showing ?/Unknown) when Mac system stats are missing/stale.
+void updateSummaryStatus(uint32_t now) {
   char next[sizeof summaryStatus] = "";
   bool problem = false;
   int count = sourceCount < 2 ? sourceCount : 2;  // the summary's cards
+  bool connected = ble_connected();
+  bool sysStale = !connected || !systemState.everHeard || (now - systemState.lastMessageMs > kSystemStaleAfterMs);
 
-  if (!ble_connected() && count > 0) {
-    snprintf(next, sizeof next, "%s", sources[0].status);
-    problem = true;
-  } else {
-    for (int i = 0; i < count; i++) {
-      if (sources[i].problem) {
-        snprintf(next, sizeof next, "%s  •  %s", kSources[i]->name, sources[i].status);
-        problem = true;
-        break;
-      }
-    }
+  if (sysStale != summarySystemStale) {
+    summarySystemStale = sysStale;
+    ui_set_summary_system_stale(sysStale);
   }
 
-  if (strcmp(next, summaryStatus) != 0) {
+  bool anyAiHeard = false;
+  int staleAiCount = 0;
+  int firstStaleAi = -1;
+  int firstErrorAi = -1;
+  for (int i = 0; i < count; i++) {
+    if (sources[i].everHeard) anyAiHeard = true;
+    if (sources[i].failure[0] && firstErrorAi < 0) firstErrorAi = i;
+    bool aiStale = !sources[i].everHeard ||
+                   (now - sources[i].lastMessageMs > kSummaryAiStaleMs) ||
+                   (now - sources[i].lastMessageMs > kSources[i]->staleAfterMs);
+    if (aiStale) {
+      staleAiCount++;
+      if (firstStaleAi < 0) firstStaleAi = i;
+    }
+  }
+  bool allAiStale = count > 0 && staleAiCount == count;
+
+  if (!connected) {
+    snprintf(next, sizeof next, everConnected ? "Mac disconnected" : "Waiting for Mac");
+    problem = true;
+  } else if (!anyAiHeard && !systemState.everHeard) {
+    snprintf(next, sizeof next, "Syncing with Mac...");
+    problem = true;
+  } else if (allAiStale && sysStale) {
+    snprintf(next, sizeof next, "No data from Mac");
+    problem = true;
+  } else if (sysStale) {
+    snprintf(next, sizeof next, "Mac stats stale");
+    problem = true;
+  } else if (firstErrorAi >= 0) {
+    snprintf(next, sizeof next, "%s  •  %s", kSources[firstErrorAi]->name, sources[firstErrorAi].failure);
+    problem = true;
+  } else if (staleAiCount > 0) {
+    if (allAiStale) snprintf(next, sizeof next, "AI usage stale");
+    else snprintf(next, sizeof next, "%s stale", kSources[firstStaleAi]->name);
+    problem = true;
+  }
+
+  if (strcmp(next, summaryStatus) != 0 || problem != summaryStatusProblem) {
     strcpy(summaryStatus, next);
+    summaryStatusProblem = problem;
     ui_set_summary_status(summaryStatus, problem);
   }
 }
@@ -164,7 +200,7 @@ void updateSystemStatus(uint32_t now) {
   if (!ble_connected()) {
     snprintf(next, sizeof next, everConnected ? "Mac disconnected" : "Waiting for the Mac");
   } else if (!systemState.everHeard) {
-    snprintf(next, sizeof next, "Connected  ·  waiting for metrics");
+    snprintf(next, sizeof next, "Connected  •  waiting for metrics");
   } else if (now - systemState.lastMessageMs > kSystemStaleAfterMs) {
     uint32_t ageMs = now - systemState.lastMessageMs;
     if (ageMs < 60000) snprintf(next, sizeof next, "No update for %us", unsigned(ageMs / 1000));
@@ -184,7 +220,7 @@ void updateSystemStatus(uint32_t now) {
 void updateStatuses(uint32_t now) {
   everConnected |= ble_connected();
   for (int i = 0; i < sourceCount; i++) updateStatus(i, now);
-  updateSummaryStatus();
+  updateSummaryStatus(now);
   updateSystemStatus(now);
 }
 
@@ -222,6 +258,7 @@ void takeMessages(uint32_t now) {
       systemState.history.push(incomingSys);
       ui_show_system(&systemState.metrics, systemState.history);
       updateSystemStatus(now);
+      updateSummaryStatus(now);
       continue;
     }
     int i = sourceIndexFor(key);
@@ -244,7 +281,7 @@ void takeMessages(uint32_t now) {
     s.lastMessageMs = now;
     ui_show(i, s.reading, now);
     updateStatus(i, now);
-    updateSummaryStatus();
+    updateSummaryStatus(now);
   }
 }
 
