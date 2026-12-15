@@ -430,10 +430,12 @@
       "Heavy: the Mac is hot and macOS is slowing the CPU to cool it.",
       "Trapping: very hot; macOS is throttling hard."
     ];
+    // Where the text mentions compression or swap, the current amount follows in parentheses;
+    // where it doesn't mention compression, a closing note gives the compressed share.
     const PRESSURE_NOW = [
-      "Normal: plenty of memory; nothing to do.",
-      "Warning: macOS is compressing and swapping memory to keep up; apps may slow down.",
-      "Critical: RAM is exhausted and the Mac is leaning on swap; quit something big."
+      s => `Normal: plenty of memory; nothing to do. (${s.compressed}% of RAM is compressed.)`,
+      s => `Warning: macOS is compressing (${s.compressed}% of RAM) and swapping (${s.swapGB.toFixed(1)} GB) memory to keep up; apps may slow down.`,
+      s => `Critical: RAM is exhausted and the Mac is leaning on swap (${s.swapGB.toFixed(1)} GB); quit something big. (${s.compressed}% of RAM is compressed.)`
     ];
     const T = {
       cpuTitle: s => ["CPU", "Processor load across all cores, sampled once a second. The tint follows load and thermal pressure."],
@@ -444,7 +446,7 @@
       memTitle: s => ["Memory", "RAM use and how hard macOS is working to free memory. The tint follows memory pressure."],
       ramPct: s => ["RAM in use", "App memory + wired + compressed, as a share of installed RAM. Cached files don't count; macOS frees them on demand.",
         `${s.ramUsed.toFixed(1)} of ${s.ramTotal} GB in use. Compressed: ${s.compressed}% of RAM.`],
-      pressure: s => ["Memory pressure", "macOS's own measure of memory strain. More telling than RAM %: a full RAM can still be Normal.", PRESSURE_NOW[s.memPressure]],
+      pressure: s => ["Memory pressure", "macOS's own measure of memory strain. More telling than RAM %: a full RAM can still be Normal.", PRESSURE_NOW[s.memPressure](s)],
       swapIO: s => ["Swap I/O", "Memory paged between RAM and the SSD each second (swap in + out).",
         s.swapIO < 0.1 ? "Now 0 MB/s: everything fits in RAM." : s.swapIO < 10 ? `Now ${fmtIO(s.swapIO)}: light paging; usually unnoticeable.` : `Now ${fmtIO(s.swapIO)}: heavy paging; expect the Mac to feel sluggish.`],
       swapGB: s => ["Swap used", "Memory currently parked on the SSD because it didn't fit in RAM. Shown only on Warning or Critical.",

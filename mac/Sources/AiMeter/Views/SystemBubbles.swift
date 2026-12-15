@@ -231,12 +231,20 @@ enum SystemTips {
         return "RAM in use\nApp memory + wired + compressed, as a share of installed RAM. Cached files don't count; macOS frees them on demand.\n\n\(used) of \(total) GB in use. Compressed: \(m.compressedPercent)% of RAM."
     }
 
+    /// Where the text mentions compression or swap, the current amount follows
+    /// in parentheses; where it doesn't mention compression, a closing note
+    /// gives the compressed share.
     static func pressure(_ m: SystemMetrics) -> String {
+        let compressed = "\(m.compressedPercent)% of RAM"
+        let swap = String(format: "%.1f GB", m.swapUsedGB)
         let now: String
         switch m.memoryPressure {
-        case ...0: now = "Normal: plenty of memory; nothing to do."
-        case 1: now = "Warning: macOS is compressing and swapping memory to keep up; apps may slow down."
-        default: now = "Critical: RAM is exhausted and the Mac is leaning on swap; quit something big."
+        case ...0:
+            now = "Normal: plenty of memory; nothing to do. (\(compressed) is compressed.)"
+        case 1:
+            now = "Warning: macOS is compressing (\(compressed)) and swapping (\(swap)) memory to keep up; apps may slow down."
+        default:
+            now = "Critical: RAM is exhausted and the Mac is leaning on swap (\(swap)); quit something big. (\(compressed) is compressed.)"
         }
         return "Memory pressure\nmacOS's own measure of memory strain. More telling than RAM %: a full RAM can still be Normal.\n\n\(now)"
     }
