@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AiMeter Menu Bar Label — Thermal &amp; Memory Pressure Options</title>
+<title>AiMeter Menu Bar Label — Which Percent, and Thermal &amp; Memory Pressure</title>
 <style>
   :root {
     --page: #f4f4f6; --text: #1c1c1e; --muted: #6a6a70; --card: #fff; --line: rgba(0,0,0,.09);
@@ -68,18 +68,57 @@
   .sep { opacity: .45; margin: 0 1px; }
   .widthnote { font-size: 11px; color: var(--muted); }
 
+  /* Which percent */
+  .which { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-bottom: 26px; }
+  .which h2 { font-size: 16px; margin: 0 0 4px; }
+  .which .rule { font-size: 12.5px; color: #3a3a3f; margin: 6px 0 12px; padding-left: 18px; }
+  .which .rule li { margin: 2px 0; }
+  .srcs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0 12px; }
+  .src { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; display: grid; gap: 6px; }
+  .src.off { opacity: .45; }
+  .src h3 { margin: 0; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+  .src label { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); }
+  .src input[type=range] { width: 120px; }
+  .src output { min-width: 58px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+  .result { display: grid; grid-template-columns: 300px 1fr; gap: 18px; align-items: start; }
+  .tip { position: relative; margin-top: 8px; max-width: 340px; background: #f2f2f2; color: #1c1c1e; border: 1px solid rgba(0,0,0,.18);
+    border-radius: 5px; padding: 4px 8px; font-size: 11.5px; line-height: 1.35; box-shadow: 0 2px 8px rgba(0,0,0,.18); white-space: pre-line; }
+  .trace { font-size: 12px; color: #3a3a3f; background: #fafafa; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .trace div { margin: 1px 0; } .trace .win { font-weight: 600; color: #0060df; }
+
   .footer { margin-top: 26px; font-size: 12.5px; color: var(--muted); }
   .footer code { font-size: 12px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Menu bar label: adding thermal &amp; memory pressure</h1>
-  <p class="lede">The percentage keeps today's logic (Gemini's 5-hour limit left, floored; <code>…</code> before the first reading;
-    <code>?%</code> when a refresh fails). Each option adds the Mac's thermal pressure and memory pressure next to it.
+  <h1>Menu bar label</h1>
+  <p class="lede">First: which percent the menu bar shows (proposed). Below: the thermal &amp; memory icons beside it (option B, built). In that section, each option adds the Mac's thermal pressure and memory pressure next to the number.
     Tints follow <code>SystemReading</code>: thermal amber at Moderate, red from Heavy; memory amber at Warning, red at Critical.
     Glyphs here are stand-ins for SF Symbols (<code>thermometer.*</code>, <code>memorychip</code>).</p>
 
+  <section class="which">
+    <h2>Which percent: the 5-hour limit closest to used up <span class="tag rec">Proposed</span></h2>
+    <p class="lede" style="margin:0">Only windows under 24 hours count (5-hour limits), one per source: Gemini (Antigravity's main group), Claude Code's plan,
+      Codex's plan (paid). Set each source below; the menu bar and its tooltip follow. "Now" is 2:20 PM.</p>
+    <ol class="rule">
+      <li><b>Used up</b> (0% left) wins, showing 0%.</li>
+      <li>Else the limit <b>on course to run out before it resets</b>, soonest first: rate = share used ÷ time since the window started; runs out at now + share left ÷ rate. No early-window guard.</li>
+      <li>Else the limit that <b>resets soonest</b>.</li>
+      <li>No 5-hour limit anywhere (only Codex Free): the shortest limit there is (30-day), by the same rules.</li>
+      <li>A source whose refresh failed still counts with its last reading (the tooltip says it couldn't refresh). Not set up: left out. A window not started (no reset time) can't be on course or reset soonest; if nothing else, the first source's 100%. Ties: Antigravity, Claude Code, Codex.</li>
+      <li><code>…</code> no reading yet and none failed; <code>?%</code> none usable and one failed; <code>–</code> nothing set up.</li>
+    </ol>
+    <div class="row presets" id="wpresets" style="gap:6px"></div>
+    <div class="srcs" id="srcs"></div>
+    <div class="result">
+      <div><div class="wall light"><div class="mb" style="zoom:2"><span class="item" id="wlabel"></span></div></div>
+        <div class="tip" id="wtip"></div></div>
+      <div class="trace" id="wtrace"></div>
+    </div>
+  </section>
+
+  <h2 style="font-size:16px;margin:0 0 8px">Thermal &amp; memory pressure beside the number (B chosen, built)</h2>
   <div class="controls">
     <div class="row">
       <div class="ctl"><span>Percent</span><div class="seg" id="pct"></div></div>
@@ -218,6 +257,95 @@ function draw() {
       <div class="bars ${state.zoom === 2 ? "zoom2" : ""}">${bar("light", o)}${bar("dark", o)}</div>
     </section>`).join("");
 }
+// ---- Which percent (proposed rule) ----
+const NOW_MIN = 14 * 60 + 20;  // 2:20 PM
+const fmtClock = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60;
+  return `${(h % 12) || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+const fmtDur = m => { m = Math.max(0, Math.round(m)); if (m < 60) return `${m}m`; if (m < 1440) { const h = Math.floor(m / 60), r = m % 60; return r ? `${h}h ${r}m` : `${h}h`; }
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return h ? `${d}d ${h}h` : `${d}d`; };
+const W = { src: [
+  { key: "gemini", name: "Gemini", setup: true, read: true, failed: false, plan: "paid", left: 84, reset: 72, started: true },
+  { key: "claude", name: "Claude Code", setup: true, read: true, failed: false, plan: "paid", left: 25, reset: 180, started: true },
+  { key: "codex", name: "Codex", setup: true, read: true, failed: false, plan: "paid", left: 72, reset: 190, started: true },
+] };
+const WPRESETS = {
+  "Claude on course to run out": [[1,1,0,"paid",84,72,1],[1,1,0,"paid",25,180,1],[1,1,0,"paid",72,190,1]],
+  "Nothing on course: soonest reset": [[1,1,0,"paid",84,72,1],[1,1,0,"paid",90,110,1],[1,1,0,"paid",95,190,1]],
+  "Codex used up": [[1,1,0,"paid",60,72,1],[1,1,0,"paid",30,110,1],[1,1,0,"paid",0,45,1]],
+  "Gemini failing (last reading counts)": [[1,1,1,"paid",20,200,1],[1,1,0,"paid",70,110,1],[1,1,0,"paid",80,190,1]],
+  "Only Codex Free (30-day)": [[0,0,0,"paid",84,72,1],[0,0,0,"paid",41,110,1],[1,1,0,"free",89,41940,1]],
+  "Windows not started": [[1,1,0,"paid",100,0,0],[1,1,0,"paid",100,0,0],[0,0,0,"paid",72,190,1]],
+  "First read under way (…)": [[1,0,0,"paid",84,72,1],[1,0,0,"paid",41,110,1],[0,0,0,"paid",72,190,1]],
+  "Nothing set up (–)": [[0,0,0,"paid",84,72,1],[0,0,0,"paid",41,110,1],[0,0,0,"paid",72,190,1]],
+};
+function choose() {
+  const set = W.src.filter(s => s.setup);
+  if (!set.length) return { text: "–", tip: "None of Antigravity, Claude Code or Codex is set up on this Mac.", trace: ["Nothing set up."] };
+  const read = set.filter(s => s.read);
+  if (!read.length) return set.some(s => s.failed)
+    ? { text: "?%", tip: "No usage yet: the last refresh failed.", trace: ["No reading; a refresh failed."] }
+    : { text: "…", tip: "Reading usage…", trace: ["No reading yet."] };
+  // One limit per source: its 5-hour (paid), or Codex Free's 30-day.
+  let lim = read.map(s => ({ s, w: s.key === "codex" && s.plan === "free" ? 43200 : 300,
+    left: s.left / 100, resetIn: s.started ? s.reset : null }));
+  const short = lim.filter(l => l.w < 1440);
+  const pool = short.length ? short : (() => { const m = Math.min(...lim.map(l => l.w)); return lim.filter(l => l.w === m); })();
+  const trace = [short.length ? `Windows under 24 h: ${pool.map(l => l.s.name).join(", ")}.` : `No 5-hour limit: using the shortest (${pool[0].w / 1440}-day).`];
+  const label = l => l.w === 300 ? "5-hour" : `${l.w / 1440}-day`;
+  const failNote = read.filter(s => s.failed).map(s => `\n${s.name} couldn't refresh; using its last reading.`).join("");
+  let pick, why;
+  const out = pool.filter(l => l.left <= 0);
+  if (out.length) { pick = out[0]; why = `${pick.s.name} · ${label(pick)}: used up until it resets at ${fmtClock(NOW_MIN + pick.resetIn)}.`; trace.push(`Used up: ${out.map(l => l.s.name).join(", ")}.`); }
+  else {
+    const course = [];
+    for (const l of pool) {
+      if (l.resetIn == null) { trace.push(`${l.s.name}: window not started.`); continue; }
+      const elapsed = l.w - l.resetIn, used = 1 - l.left;
+      if (used <= 0) { trace.push(`${l.s.name}: nothing used.`); continue; }
+      const tEmpty = elapsed <= 0 ? 0 : l.left / (used / elapsed);
+      const on = tEmpty < l.resetIn;
+      trace.push(`${l.s.name}: ${Math.round(used * 100)}% used in ${fmtDur(elapsed)} → empty in ${fmtDur(tEmpty)}, resets in ${fmtDur(l.resetIn)}: ${on ? "on course to run out" : "won't run out"}.`);
+      if (on) course.push({ l, tEmpty });
+    }
+    if (course.length) { course.sort((a, b) => a.tEmpty - b.tEmpty); pick = course[0].l;
+      why = `${pick.s.name} · ${label(pick)}: ${Math.floor(pick.left * 100)}% left. On course to run out at ${fmtClock(NOW_MIN + course[0].tEmpty)}, before it resets at ${fmtClock(NOW_MIN + pick.resetIn)}.`; }
+    else {
+      const timed = pool.filter(l => l.resetIn != null).sort((a, b) => a.resetIn - b.resetIn);
+      if (timed.length) { pick = timed[0]; why = `${pick.s.name} · ${label(pick)}: ${Math.floor(pick.left * 100)}% left. Nothing is on course to run out; this one resets soonest, in ${fmtDur(pick.resetIn)}.`; trace.push("Nothing on course: soonest reset."); }
+      else { pick = pool[0]; why = `${pick.s.name} · ${label(pick)}: ${Math.floor(pick.left * 100)}% left. No window has started.`; trace.push("No window started: first source."); }
+    }
+  }
+  trace.push(`→ ${pick.s.name}, ${Math.floor(pick.left * 100)}%.`);
+  return { text: `${Math.floor(pick.left * 100)}%`, tip: why + failNote, trace, pick: pick.s.key };
+}
+function drawWhich() {
+  document.getElementById("srcs").innerHTML = W.src.map((s, i) => `
+    <div class="src ${s.setup ? "" : "off"}">
+      <h3>${s.name} <label style="color:var(--text)"><input type="checkbox" data-i="${i}" data-f="setup" ${s.setup ? "checked" : ""}> set up</label></h3>
+      ${s.key === "codex" ? `<label>Plan <select data-i="${i}" data-f="plan"><option value="paid" ${s.plan === "paid" ? "selected" : ""}>paid (5-hour)</option><option value="free" ${s.plan === "free" ? "selected" : ""}>Free (30-day)</option></select></label>` : ""}
+      <label>Has a reading <input type="checkbox" data-i="${i}" data-f="read" ${s.read ? "checked" : ""}></label>
+      <label>Last refresh failed <input type="checkbox" data-i="${i}" data-f="failed" ${s.failed ? "checked" : ""}></label>
+      <label>Window started <input type="checkbox" data-i="${i}" data-f="started" ${s.started ? "checked" : ""}></label>
+      <label>Left <input type="range" min="0" max="100" value="${s.left}" data-i="${i}" data-f="left"><output>${s.left}%</output></label>
+      <label>Resets in <input type="range" min="1" max="${s.key === "codex" && s.plan === "free" ? 43200 : 300}" value="${s.reset}" data-i="${i}" data-f="reset"><output>${fmtDur(s.reset)}</output></label>
+    </div>`).join("");
+  const r = choose();
+  document.getElementById("wlabel").textContent = r.text;
+  document.getElementById("wtip").textContent = r.tip;
+  document.getElementById("wtrace").innerHTML = r.trace.map((t, i) => `<div class="${i === r.trace.length - 1 ? "win" : ""}">${t}</div>`).join("");
+}
+document.getElementById("srcs").addEventListener("input", e => {
+  const el = e.target, s = W.src[+el.dataset.i], f = el.dataset.f; if (!s) return;
+  if (el.type === "checkbox") s[f] = el.checked; else if (f === "plan") { s.plan = el.value; s.reset = Math.min(s.reset, s.plan === "free" ? 43200 : 300); }
+  else s[f] = +el.value;
+  drawWhich();
+});
+document.getElementById("wpresets").innerHTML = Object.keys(WPRESETS).map(k => `<button data-k="${k}">${k}</button>`).join("");
+document.getElementById("wpresets").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+  WPRESETS[b.dataset.k].forEach((v, i) => Object.assign(W.src[i], { setup: !!v[0], read: !!v[1], failed: !!v[2], plan: v[3], left: v[4], reset: v[5] || 1, started: !!v[6] }));
+  drawWhich(); };
+drawWhich();
+
 const q = new URLSearchParams(location.search);
 if (q.has("th")) state.th = +q.get("th");
 if (q.has("mem")) state.mem = +q.get("mem");

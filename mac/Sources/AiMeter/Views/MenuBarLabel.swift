@@ -91,3 +91,23 @@ enum MenuBarImage {
         }
     }
 }
+
+/// The status item's tooltip. MenuBarExtra has no way to set one, so this
+/// finds its button (an NSStatusBarButton in the app's status bar window)
+/// and sets the tooltip there.
+@MainActor
+enum StatusItemTooltip {
+    static func set(_ text: String) {
+        for window in NSApp.windows where window.className.contains("NSStatusBarWindow") {
+            if let button = window.contentView.flatMap(statusButton(in:)) { button.toolTip = text }
+        }
+    }
+
+    private static func statusButton(in view: NSView) -> NSStatusBarButton? {
+        if let button = view as? NSStatusBarButton { return button }
+        for sub in view.subviews {
+            if let button = statusButton(in: sub) { return button }
+        }
+        return nil
+    }
+}

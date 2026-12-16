@@ -3,10 +3,11 @@
 A macOS menu bar meter for your AI usage limits, Google Antigravity's,
 Claude Code's and Codex's, and a desk display that shows them.
 
-The menu bar shows how much of Gemini's 5-hour limit is left, such as
-`91%` (or, without Antigravity, the next source's: see
-[The menu bar number](#the-menu-bar-number)). It updates about once a minute, and shows `?%` when a refresh fails;
-the panel says why. When the Mac is under thermal or memory pressure, a
+The menu bar shows what's left of the 5-hour limit closest to being used
+up, across Gemini, Claude Code and Codex, such as `41%`; hover over it to
+see which one and why (see [The menu bar number](#the-menu-bar-number)).
+It updates about once a minute, and shows `?%` when there's no usage to
+show because a refresh failed; the panel says why. When the Mac is under thermal or memory pressure, a
 thermometer or memory chip appears beside it (see
 [The menu bar number](#the-menu-bar-number)). Click it to open a panel with a section for each source:
 Antigravity, with a card for each of its model groups (Gemini, Claude/GPT),
@@ -200,17 +201,34 @@ looks for `agy` in this order: `$AGY_PATH`, `~/.gemini/bin/agy`,
 
 ### The menu bar number
 
-The number is what's left of Gemini's 5-hour limit, rounded down so it
-never reads more than you have. The weekly limit, the other groups and
-Claude Code and Codex are in the panel only. Without Antigravity on the
-Mac, it's the first source that is there: Claude Code's 5-hour limit, else
-Codex's (its 30-day limit on the Free plan).
+The number is what's left of the 5-hour limit closest to being used up,
+rounded down so it never reads more than you have. Only limits shorter
+than a day take part, one per source: Gemini's (Antigravity's Claude/GPT
+group isn't counted), Claude Code's and Codex's. Weekly limits are in the
+panel only. Of those:
+
+1. A limit that's used up wins, showing `0%`.
+2. Else the one on course to run out before it resets, soonest first. Its
+   rate is the share used so far divided by the time since its window
+   started; at that rate it runs out after the share left divided by the
+   rate.
+3. Else, with nothing on course to run out, the one that resets soonest.
+4. Else (no window has started) the first.
+
+With no 5-hour limit anywhere (only Codex on the Free plan), its 30-day
+limit takes part instead, by the same rules. A source that isn't set up is
+left out; one whose last refresh failed still counts with its last
+reading. Ties go to Antigravity, then Claude Code, then Codex.
+
+Hovering over the number says which limit it is and why, such as "Claude
+Code · 5-hour: 25% left. On course to run out at 3:00 PM, before it resets
+at 5:20 PM.", with a line for any source that couldn't refresh.
 
 | Shows | Means |
 | --- | --- |
-| `91%` | 91% of Gemini's 5-hour limit is left. |
+| `41%` | 41% of the chosen 5-hour limit is left. |
 | `…` | The first reading hasn't arrived yet. |
-| `?%` | The last refresh failed. The panel says why and keeps showing the last good reading, if there was one. |
+| `?%` | Sources are set up, but none has a reading and a refresh failed. The panel says why. |
 | `–` | None of Antigravity, Claude Code and Codex is set up on this Mac. |
 
 After the number, the Mac's own pressure shows only when it's raised, and

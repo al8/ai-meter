@@ -85,6 +85,7 @@ final class UsageStore {
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.tickInterval)
                 self?.now = Date()
+                self?.updateTooltip()
             }
         })
         // Readings taken before sleep are stale on wake; don't wait a minute.
@@ -113,6 +114,7 @@ final class UsageStore {
             source.isRefreshing = false
             source.lastAttempt = Date()
             now = Date()
+            updateTooltip()
         }
         let deviceSource = source.provider.deviceSource
         let display = source.provider.showsOnDisplay ? self.display : nil
@@ -156,10 +158,19 @@ final class UsageStore {
         }
     }
 
-    /// Menu bar text: what's left of the first set-up source's main limit
-    /// (Antigravity's Gemini 5-hour, else Claude Code's, else Codex's), as
-    /// `MenuBarText` decides.
-    func menuBarText(at now: Date) -> String {
-        MenuBarText.text(for: sources.map { (report: $0.report, error: $0.error) }, at: now)
+    /// The menu bar's number and tooltip: the 5-hour limit closest to being
+    /// used up, as `MenuBarText` decides.
+    func menuBarReading(at now: Date) -> MenuBarReading {
+        MenuBarText.reading(for: sources.map {
+            MenuBarText.Source(name: $0.provider.displayName, report: $0.report, error: $0.error)
+        }, at: now)
+    }
+
+    func menuBarText(at now: Date) -> String { menuBarReading(at: now).text }
+
+    /// Puts the menu bar reading's tooltip on the status item, which
+    /// MenuBarExtra's label can't do itself.
+    func updateTooltip() {
+        StatusItemTooltip.set(menuBarReading(at: Date()).tooltip)
     }
 }
