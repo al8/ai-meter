@@ -1,25 +1,53 @@
 // Turns a PNG into an LVGL 8 image (16-bit colour, byte-swapped, with alpha)
 // as C source, trimmed to the drawn part and scaled to a given height.
 //
-//   swift firmware/tools/make_logo.swift <in.png> <height> <name> > firmware/src/<name>.c
+//   swift firmware/tools/make_logo.swift <in.png> <height> <name> [--white-mark] > firmware/src/<name>.c
+//
+// --white-mark is for a dark mark on a light background, with no
+// transparency: it becomes a white mark on transparent, each pixel as
+// opaque as it was dark, for the display's black screen.
 //
 // The logos:
 // - antigravity_logo: Google's Antigravity full-colour icon from
 //   https://antigravity.google/press/ (antigravity-icon__full-color.png).
 // - claude_logo: Anthropic's "Claude Spark - Clay" from the press kit at
 //   https://www.anthropic.com/press-kit (Claude logos/3 Claude Spark/PNG).
+// - openai_logo: OpenAI's Blossom, the one image of it on
+//   https://openai.com/brand/ (OAI_Public_Guidelines_010.png, fetched with
+//   fm=png), made white with --white-mark.
 
 import CoreGraphics
 import Foundation
 import ImageIO
 
 let args = CommandLine.arguments
-guard args.count == 4, let height = Int(args[2]),
+let whiteMark = args.count == 5 && args[4] == "--white-mark"
+guard args.count == 4 || whiteMark, let height = Int(args[2]),
       let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: args[1]) as CFURL, nil),
-      let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-  FileHandle.standardError.write("usage: make_logo <in.png> <height> <name>\n".data(using: .utf8)!)
+      let original = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+  FileHandle.standardError.write("usage: make_logo <in.png> <height> <name> [--white-mark]\n".data(using: .utf8)!)
   exit(1)
 }
+
+// A dark mark on a light background, as white on transparent: alpha from
+// how much darker each pixel is than the top-left corner (the background).
+func whitened(_ image: CGImage) -> CGImage {
+  let w = image.width, h = image.height
+  var gray = [UInt8](repeating: 0, count: w * h)
+  let g = CGContext(data: &gray, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+  g.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+  let background = Double(max(gray[0], 1))
+  var rgba = [UInt8](repeating: 0, count: w * h * 4)
+  for i in 0..<(w * h) {
+    let a = UInt8(max(0, min(255, (background - Double(gray[i])) / background * 255)))
+    rgba[i * 4] = a; rgba[i * 4 + 1] = a; rgba[i * 4 + 2] = a; rgba[i * 4 + 3] = a  // premultiplied white
+  }
+  return CGContext(data: &rgba, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                   space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
+}
+let image = whiteMark ? whitened(original) : original
 let name = args[3]
 
 // Draws `image` into an RGBA buffer, premultiplied, w × h.

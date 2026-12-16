@@ -80,7 +80,64 @@ void test_clamps_and_skips_unknown_windows() {
   Reading r;
   parse(R"({"v":1,"g":[{"n":"G","b":[{"w":300,"r":1500,"t":10},{"w":60,"r":5,"t":5}]}]})", r);
   TEST_ASSERT_FLOAT_WITHIN(0.0001f, 1.0f, r.groups[0].fiveHour.remaining);
-  TEST_ASSERT_FALSE(r.groups[0].weekly.present);  // a 60-minute window is skipped
+  TEST_ASSERT_FALSE(r.groups[0].weekly.present);  // a 60-minute window isn't weekly...
+  TEST_ASSERT_TRUE(r.groups[0].other.present);    // ...it's kept as the other limit
+  TEST_ASSERT_EQUAL(60, r.groups[0].other.windowMinutes);
+}
+
+// The Codex examples in docs/protocol.md, as the Mac's DevicePayloadTests
+// (encodesTheCodexProtocolExamples) encodes them: keep them in step.
+void test_codex_protocol_examples() {
+  Reading r;
+  char error[64], source[kMaxSourceBytes];
+  Clock clock;
+  const std::string free =
+      R"({"c":54000,"g":[{"b":[{"r":890,"t":41940,"w":43200}],"n":"Plan"}],"h":12,"s":"codex","v":1})";
+  TEST_ASSERT_EQUAL(int(Message::Reading), int(parseMessage(free.data(), free.size(), r, error, sizeof error,
+                                                               clock, source, sizeof source)));
+  TEST_ASSERT_EQUAL_STRING("codex", source);
+  const Group& plan = r.groups[0];
+  TEST_ASSERT_FALSE(plan.fiveHour.present);
+  TEST_ASSERT_FALSE(plan.weekly.present);
+  TEST_ASSERT_TRUE(plan.other.present);
+  TEST_ASSERT_EQUAL(43200, plan.other.windowMinutes);
+  TEST_ASSERT_EQUAL(41940, plan.other.resetMinutes);
+  TEST_ASSERT_FLOAT_WITHIN(0.0001f, 0.89f, plan.other.remaining);
+  // A day into 30, 11% used: ahead of pace, as on the Mac.
+  TEST_ASSERT_EQUAL(int(Pace::Ahead), int(pace(plan.other)));
+
+  const std::string absent = R"({"c":54000,"h":12,"s":"codex","v":1,"x":1})";
+  Clock later;
+  TEST_ASSERT_EQUAL(int(Message::Absent), int(parseMessage(absent.data(), absent.size(), r, error, sizeof error,
+                                                              later, source, sizeof source)));
+  TEST_ASSERT_EQUAL_STRING("codex", source);
+  TEST_ASSERT_EQUAL(54000, later.secondsOfDay);  // the clock still comes through
+}
+
+void test_paid_codex_keeps_five_hour_and_weekly() {
+  Reading r;
+  parse(R"({"g":[{"b":[{"r":580,"t":150,"w":300},{"r":950,"t":5040,"w":10080}],"n":"Plan"}],"s":"codex","v":1})", r);
+  TEST_ASSERT_TRUE(r.groups[0].fiveHour.present);
+  TEST_ASSERT_TRUE(r.groups[0].weekly.present);
+  TEST_ASSERT_FALSE(r.groups[0].other.present);
+}
+
+void test_window_labels_match_the_mac() {
+  char s[16];
+  formatWindow(300, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("5-hour", s);
+  formatWindow(10080, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("Weekly", s);
+  formatWindow(43200, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("30-day", s);
+  formatWindow(1440, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("1-day", s);
+  formatWindow(120, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("2-hour", s);
+  formatWindow(90, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("90-minute", s);
+  formatWindow(0, s, sizeof s);
+  TEST_ASSERT_EQUAL_STRING("Limit", s);
 }
 
 void test_keeps_at_most_four_groups_and_cuts_names() {
@@ -272,6 +329,17 @@ void test_screens_step_and_wrap() {
   TEST_ASSERT_EQUAL(0, stepScreen(0, +1, 1));
 }
 
+void test_screens_skip_hidden_ones() {
+  // Summary, System, Antigravity, Claude, Codex; Codex (4) hidden.
+  const uint32_t codexHidden = 1u << 4;
+  TEST_ASSERT_EQUAL(0, stepScreen(3, +1, 5, codexHidden));  // Claude wraps to Summary
+  TEST_ASSERT_EQUAL(3, stepScreen(0, -1, 5, codexHidden));  // Summary back to Claude
+  TEST_ASSERT_EQUAL(3, stepScreen(4, -1, 5, codexHidden));  // off a hidden screen, back
+  TEST_ASSERT_EQUAL(0, stepScreen(4, +1, 5, codexHidden));
+  TEST_ASSERT_EQUAL(4, stepScreen(3, +1, 5, 0));            // shown again
+  TEST_ASSERT_EQUAL(0, stepScreen(0, +1, 2, 1u << 1));      // nothing else to show
+}
+
 void test_panel_turns_off_without_messages() {
   // No message after start-up: on for two minutes, then off.
   IdleTracker idle(1000);
@@ -445,6 +513,10 @@ int main() {
   RUN_TEST(test_clock_counts_on_and_formats);
   RUN_TEST(test_source_key);
   RUN_TEST(test_screens_step_and_wrap);
+  RUN_TEST(test_screens_skip_hidden_ones);
+  RUN_TEST(test_codex_protocol_examples);
+  RUN_TEST(test_paid_codex_keeps_five_hour_and_weekly);
+  RUN_TEST(test_window_labels_match_the_mac);
   RUN_TEST(test_panel_turns_off_without_messages);
   RUN_TEST(test_a_press_wakes_the_panel_for_a_while);
   RUN_TEST(test_system_metrics_protocol_example_and_clamping);

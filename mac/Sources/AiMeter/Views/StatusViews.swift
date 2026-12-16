@@ -32,3 +32,25 @@ struct ErrorView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+/// Shown in place of the meters when a tool the provider needs is missing:
+/// what to do, and a button to look again once it's done.
+struct RetryView: View {
+    let text: String
+    let isRefreshing: Bool
+    let retry: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            Text(text)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button("Retry", action: retry)
+                .controlSize(.small)
+                .disabled(isRefreshing)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

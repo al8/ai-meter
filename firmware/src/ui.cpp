@@ -33,6 +33,7 @@ struct Card {
   lv_obj_t* bar;
   lv_obj_t* paceMark;
   lv_obj_t* resets;
+  lv_obj_t* pillText;  // the label in the top-right pill; nullptr for a logo
   lv_color_t color;  // the bar's colour when nothing needs attention
 };
 
@@ -154,8 +155,11 @@ Card makeCard(lv_obj_t* screen, int y, const char* label, const lv_img_dsc_t* lo
   c.percent = makeLabel(c.box, &lv_font_montserrat_48, kText);
   lv_obj_set_pos(c.percent, kCardPad, 14);
 
+  c.pillText = nullptr;
   if (label) {
-    lv_obj_align(makePill(c.box, label), LV_ALIGN_TOP_RIGHT, -20, 22);
+    lv_obj_t* pill = makePill(c.box, label);
+    lv_obj_align(pill, LV_ALIGN_TOP_RIGHT, -20, 22);
+    c.pillText = lv_obj_get_child(pill, 0);
   } else {
     lv_obj_t* img = lv_img_create(c.box);
     lv_img_set_src(img, logo);
@@ -246,6 +250,26 @@ lv_color_t barColor(const Card& c, const aimeter::Bucket& b, aimeter::Pace p) {
     case aimeter::Tint::Amber: return kAmber;
     default: return c.color;
   }
+}
+
+// Names a source screen's card after a limit's window ("5-hour", "Weekly",
+// "30-day") and gives it that window's colour: blue for 5 hours, else green,
+// as in the Mac's panel.
+void setCardWindow(Card& c, int32_t windowMinutes) {
+  if (c.pillText) {
+    char name[16];
+    aimeter::formatWindow(windowMinutes, name, sizeof name);
+    lv_label_set_text(c.pillText, name);
+  }
+  c.color = windowMinutes == 300 ? kBlue : kGreen;
+}
+
+// Both cards, 5-hour on top and weekly below: the usual layout, and the one
+// shown before a first reading.
+void showTwoCards(Screen& s) {
+  setCardWindow(s.fiveHour, 300);
+  setCardWindow(s.weekly, 7 * 24 * 60);
+  lv_obj_clear_flag(s.weekly.box, LV_OBJ_FLAG_HIDDEN);
 }
 
 void showCard(Card& c, const aimeter::Bucket* b) {
@@ -624,6 +648,7 @@ void ui_show(int source, const aimeter::Reading& reading, uint32_t nowMs) {
   Screen& s = screens[source];
   Card* onSummary = source < summary.cardCount ? &summary.cards[source] : nullptr;
   if (!reading.ok || reading.groupCount == 0) {
+    showTwoCards(s);
     showCard(s.fiveHour, nullptr);
     showCard(s.weekly, nullptr);
     if (onSummary) {
@@ -634,6 +659,18 @@ void ui_show(int source, const aimeter::Reading& reading, uint32_t nowMs) {
   }
   // Only the first group: the Mac puts the menu bar's group (Gemini) there.
   uint32_t elapsed = nowMs - reading.receivedAtMs;
+  const aimeter::Group& group = reading.groups[0];
+  if (!group.fiveHour.present && !group.weekly.present && group.other.present) {
+    // One limit of another length (Codex's Free plan: 30 days), alone in
+    // the top card.
+    aimeter::Bucket other = aimeter::current(group.other, elapsed);
+    setCardWindow(s.fiveHour, other.windowMinutes);
+    showCard(s.fiveHour, &other);
+    lv_obj_add_flag(s.weekly.box, LV_OBJ_FLAG_HIDDEN);
+    if (onSummary) showSummaryCard(*onSummary, nullptr, nullptr, true);
+    return;
+  }
+  showTwoCards(s);
   aimeter::Bucket fiveHour = aimeter::current(reading.groups[0].fiveHour, elapsed);
   aimeter::Bucket weekly = aimeter::current(reading.groups[0].weekly, elapsed);
   showCard(s.fiveHour, &fiveHour);

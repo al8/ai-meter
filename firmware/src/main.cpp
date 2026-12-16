@@ -33,6 +33,10 @@ struct SourceState {
   uint32_t lastMessageMs = 0;
   char status[64] = "";  // the status line last drawn
   bool problem = false;  // whether that line is a problem
+  // Whether its screen is in the cycle. Always for most sources; for one
+  // hidden until heard (Codex), whether the Mac last said it's set up,
+  // kept on the board so a restart doesn't hide it.
+  bool present = true;
 };
 
 constexpr int kMaxSources = 8;
@@ -89,12 +93,38 @@ constexpr int kSwipeDistance = 64;
 constexpr const char* kPrefsNamespace = "aimeter";
 constexpr const char* kScreenKey = "view";
 
+// The board's key for whether a source hidden until heard was last set up
+// on the Mac: "on_codex" (NVS keys are at most 15 characters).
+void presentKey(int i, char* out, size_t n) { snprintf(out, n, "on_%s", kSources[i]->key); }
+
+void loadPresence() {
+  Preferences prefs;
+  prefs.begin(kPrefsNamespace, /*readOnly=*/false);
+  for (int i = 0; i < sourceCount; i++) {
+    if (!kSources[i]->hiddenUntilHeard) continue;
+    char key[16];
+    presentKey(i, key, sizeof key);
+    sources[i].present = prefs.getBool(key, false);
+  }
+  prefs.end();
+}
+
+// Screens left out of the cycle: as aimeter::stepScreen takes them.
+uint32_t hiddenScreens() {
+  uint32_t mask = 0;
+  for (int i = 0; i < sourceCount; i++) {
+    if (!sources[i].present) mask |= 1u << (kFirstSourceScreen + i);
+  }
+  return mask;
+}
+
 int savedScreen() {
   Preferences prefs;
   prefs.begin(kPrefsNamespace, /*readOnly=*/false);
   int screen = prefs.getInt(kScreenKey, kSummaryScreen);
   prefs.end();
-  return (screen >= 0 && screen < ui_screen_count()) ? screen : kSummaryScreen;
+  if (screen < 0 || screen >= ui_screen_count() || (hiddenScreens() & (1u << screen))) return kSummaryScreen;
+  return screen;
 }
 
 const char* screenName(int screen) {
@@ -237,6 +267,8 @@ void updateStatuses(uint32_t now) {
   updateSystemStatus(now);
 }
 
+void setPresent(int i, bool present);  // below, with the screen stepping
+
 void takeMessages(uint32_t now) {
   char message[aimeter::kMaxMessageBytes];
   size_t length = 0;
@@ -280,6 +312,11 @@ void takeMessages(uint32_t now) {
       continue;
     }
     SourceState& s = sources[i];
+    if (kind == aimeter::Message::Absent) {
+      setPresent(i, false);
+      continue;
+    }
+    setPresent(i, true);
     if (kind == aimeter::Message::Reading) {
       s.reading = next;
       s.reading.receivedAtMs = now;
@@ -318,7 +355,23 @@ void showScreen(int screen, int slide) {
 }
 
 void stepScreen(int delta) {
-  showScreen(aimeter::stepScreen(shownScreen, delta, ui_screen_count()), delta);
+  showScreen(aimeter::stepScreen(shownScreen, delta, ui_screen_count(), hiddenScreens()), delta);
+}
+
+// Puts a source hidden until heard in or out of the screen cycle, and
+// remembers it. Off the screen being shown, the display steps back.
+void setPresent(int i, bool present) {
+  SourceState& s = sources[i];
+  if (!kSources[i]->hiddenUntilHeard || s.present == present) return;
+  s.present = present;
+  Preferences prefs;
+  prefs.begin(kPrefsNamespace, /*readOnly=*/false);
+  char key[16];
+  presentKey(i, key, sizeof key);
+  prefs.putBool(key, present);
+  prefs.end();
+  Serial.printf("aimeter: %s screen %s\n", kSources[i]->name, present ? "shown" : "hidden: not set up on the Mac");
+  if (!present && shownScreen == kFirstSourceScreen + i) stepScreen(-1);
 }
 
 void finishTouchGesture() {
@@ -407,6 +460,7 @@ void setup() {
   for (int i = 0; i < sourceCount; i++) ui_show(i, sources[i].reading, now);
   ui_show_system(nullptr, systemState.history);
   updateStatuses(now);
+  loadPresence();
   shownScreen = savedScreen();
   ui_show_screen(shownScreen, kSlideNone);
   Serial.printf("aimeter: %d screens, showing %s, free heap %u\n", ui_screen_count(),

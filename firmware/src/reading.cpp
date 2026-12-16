@@ -52,6 +52,15 @@ void formatDuration(int32_t minutes, char* out, size_t n) {
   }
 }
 
+void formatWindow(int32_t m, char* out, size_t n) {
+  if (m == 300) snprintf(out, n, "5-hour");
+  else if (m == 7 * 24 * 60) snprintf(out, n, "Weekly");
+  else if (m <= 0) snprintf(out, n, "Limit");
+  else if (m % (24 * 60) == 0) snprintf(out, n, "%ld-day", static_cast<long>(m / (24 * 60)));
+  else if (m % 60 == 0) snprintf(out, n, "%ld-hour", static_cast<long>(m / 60));
+  else snprintf(out, n, "%ld-minute", static_cast<long>(m));
+}
+
 void formatPercent(float fraction, char* out, size_t n) {
   if (fraction < 0) fraction = 0;
   if (fraction > 1) fraction = 1;
@@ -75,10 +84,15 @@ void formatClock(int32_t secondsOfDay, bool twelveHour, char* out, size_t n) {
   }
 }
 
-int stepScreen(int current, int delta, int count) {
+int stepScreen(int current, int delta, int count, uint32_t hidden) {
   if (count <= 0) return 0;
   if (current < 0 || current >= count) return 0;
-  return ((current + delta) % count + count) % count;
+  int next = current;
+  for (int tries = 0; tries < count; tries++) {
+    next = ((next + delta) % count + count) % count;
+    if (next == current || !(hidden & (1u << next))) return next;
+  }
+  return current;
 }
 
 }  // namespace aimeter

@@ -16,17 +16,9 @@ struct GroupCard: View {
         }
     }
 
-    /// The 5-hour limit first: it's the one that runs out within a sitting.
+    /// Shortest window first: the 5-hour limit runs out within a sitting.
     private var orderedBuckets: [Bucket] {
-        group.buckets.sorted { rank($0.window) < rank($1.window) }
-    }
-
-    private func rank(_ w: QuotaWindow) -> Int {
-        switch w {
-        case .fiveHour: 0
-        case .weekly: 1
-        case .other: 2
-        }
+        group.buckets.sorted { ($0.window.length ?? .infinity) < ($1.window.length ?? .infinity) }
     }
 
     /// Worst alert tint across all buckets in a group (red > orange > nil),

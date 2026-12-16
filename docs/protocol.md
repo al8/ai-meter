@@ -28,6 +28,7 @@ Each message is for one source, and the display has a screen for each:
 | --- | --- | --- |
 | Antigravity | left out | after each refresh of `agy usage`, about once a minute |
 | Claude Code | `"claude"` | after each refresh of Claude's usage, about every 3 minutes |
+| Codex | `"codex"` | after each refresh of Codex's usage, about every 2 minutes; while the Codex CLI isn't installed, a [source absent](#a-source-thats-not-installed) message instead |
 
 It sends a message after each refresh, whether it succeeded or not, and
 again as soon as it connects: the newest of each source, one write each,
@@ -46,11 +47,11 @@ The Mac sorts the keys; the display doesn't depend on their order.
 | Key | Meaning |
 | --- | --- |
 | `v` | Protocol version, `1`. |
-| `s` | Optional. The source the message is for: `"claude"` for Claude Code. Left out for Antigravity, the display's first screen. The display ignores a message for a source it has no screen for. |
-| `g` | The groups, at most 4. For Antigravity, in the order `agy usage` lists them with Gemini first; Claude Code has one, `Plan`. The display shows only the first group of each source. |
+| `s` | Optional. The source the message is for: `"claude"` for Claude Code, `"codex"` for Codex. Left out for Antigravity, the display's first screen. The display ignores a message for a source it has no screen for. |
+| `g` | The groups, at most 4. For Antigravity, in the order `agy usage` lists them with Gemini first; Claude Code and Codex have one, `Plan`. The display shows only the first group of each source. |
 | `n` | Group name, as the Mac app shortens it (`Gemini`, `Claude/GPT`, `Plan`), at most 23 bytes of UTF-8. |
 | `b` | The group's limits, at most 2. |
-| `w` | The limit's window in minutes: `300` (5 hours) or `10080` (a week). The display tells the limits apart by this. |
+| `w` | The limit's window in minutes: `300` (5 hours), `10080` (a week), or another length, such as Codex's Free plan's `43200` (30 days). The display tells the limits apart by this, and names a card by it: "5-hour", "Weekly", else whole days ("30-day"), hours or minutes. It shows the 5-hour and weekly limits when the group has either, and otherwise the first limit of another length, alone. |
 | `r` | Share left, in thousandths: `0` to `1000`. |
 | `t` | Whole minutes until the limit resets, as the Mac sends it; `-1` when the window hasn't started. |
 | `c` | Optional. The Mac's local time, in seconds since midnight: `0` to `86399`. |
@@ -64,6 +65,13 @@ A Claude Code reading:
 
 ```json
 {"c":54000,"g":[{"b":[{"r":650,"t":30,"w":300},{"r":795,"t":5640,"w":10080}],"n":"Plan"}],"h":12,"s":"claude","v":1}
+```
+
+A Codex reading on the Free plan, with its one 30-day limit (paid plans
+send a 5-hour and a weekly limit, like Claude Code):
+
+```json
+{"c":54000,"g":[{"b":[{"r":890,"t":41940,"w":43200}],"n":"Plan"}],"h":12,"s":"codex","v":1}
 ```
 
 ### A failed refresh
@@ -82,6 +90,30 @@ so instead of resending old numbers:
 
 The display then shows `--` on both cards of that source's screen and the
 message in its status line.
+
+### A source that's not installed
+
+A source can depend on a tool the Mac may not have: Codex needs the Codex
+CLI. While it's missing, the Mac sends this after each refresh instead of a
+failure:
+
+```json
+{"c":54000,"h":12,"s":"codex","v":1,"x":1}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `x` | `1`: the source isn't set up on the Mac. |
+| `s` | The source, as in a reading. |
+| `c`, `h` | Optional, as in a reading. |
+
+The display hides that source's screen: `-`, `+` and swipes skip it, and
+if it was showing, the display steps back to the previous screen. Codex's
+screen is also hidden until the first Codex message arrives. Any reading
+or failure for the source shows the screen again. The display remembers
+whether it last saw the source, so a restart doesn't hide a screen the Mac
+still feeds. A display with older firmware has no Codex screen and ignores
+Codex messages.
 
 ### Screen brightness
 

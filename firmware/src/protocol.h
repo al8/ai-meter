@@ -19,6 +19,7 @@ enum class Message {
   Failure,     // `error` holds why the Mac's refresh failed
   Brightness,  // `macBrightness` holds the Mac screen's brightness, 0..1000
   System,      // `system` holds Mac CPU, thermal, memory pressure, and swap metrics
+  Absent,      // `source` isn't set up on the Mac ("x":1): hide its screen
   Invalid,     // not a version 1 message: ignore it
 };
 

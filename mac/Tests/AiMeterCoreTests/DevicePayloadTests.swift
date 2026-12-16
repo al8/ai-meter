@@ -27,6 +27,20 @@ import Testing
             #"{"g":[{"b":[{"r":912,"t":192,"w":300},{"r":951,"t":4800,"w":10080}],"n":"Gemini"},{"b":[{"r":1000,"t":-1,"w":300},{"r":1000,"t":-1,"w":10080}],"n":"Claude/GPT"}],"v":1}"#)
     }
 
+    /// The Codex examples in docs/protocol.md; the firmware's test_main.cpp
+    /// parses the same strings.
+    @Test func encodesTheCodexProtocolExamples() {
+        let free = UsageReport(groups: [QuotaGroup(name: "Plan", models: [], buckets: [
+            bucket(.minutes(43200), 0.89, resetIn: 41940),
+        ])], fetchedAt: now)
+        let clock = DeviceClock(secondsSinceMidnight: 54000, hourCycle: 12)
+        #expect(json(DevicePayload.reading(free, at: now, clock: clock, source: "codex")) ==
+            #"{"c":54000,"g":[{"b":[{"r":890,"t":41940,"w":43200}],"n":"Plan"}],"h":12,"s":"codex","v":1}"#)
+        #expect(json(DevicePayload.absent(source: "codex", clock: clock)) ==
+            #"{"c":54000,"h":12,"s":"codex","v":1,"x":1}"#)
+        #expect(json(DevicePayload.absent(source: "codex")) == #"{"s":"codex","v":1,"x":1}"#)
+    }
+
     @Test func clockFieldsAreAddedWhenGiven() {
         let report = UsageReport(groups: [
             QuotaGroup(name: "Gemini Models", models: [], buckets: [bucket(.fiveHour, 0.5, resetIn: 60)]),

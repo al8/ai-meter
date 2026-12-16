@@ -1,7 +1,7 @@
 # AiMeter
 
-A macOS menu bar meter for your AI usage limits, Google Antigravity's and
-Claude Code's, and a desk display that shows them.
+A macOS menu bar meter for your AI usage limits, Google Antigravity's,
+Claude Code's and Codex's, and a desk display that shows them.
 
 The menu bar shows how much of Gemini's 5-hour limit is left, such as
 `91%`. It updates about once a minute, and shows `?%` when a refresh fails;
@@ -9,9 +9,11 @@ the panel says why. When the Mac is under thermal or memory pressure, a
 thermometer or memory chip appears beside it (see
 [The menu bar number](#the-menu-bar-number)). Click it to open a panel with a section for each source:
 Antigravity, with a card for each of its model groups (Gemini, Claude/GPT),
-and Claude Code, with your Claude plan's own limits. Each card shows:
+Claude Code, with your Claude plan's own limits, and Codex, with your
+ChatGPT plan's Codex limits. Each card shows:
 
-- the 5-hour and weekly limits, each as a bar of what's left
+- the 5-hour and weekly limits, each as a bar of what's left (Codex shows
+  whichever windows your plan has: a Free plan has one 30-day window)
 - a pace marker: a thin vertical line where the bar would be if you'd used
   quota at an even rate so far. Fill past the line means you're on track;
   fill short of it means you're on course to run out, and the bar turns
@@ -57,6 +59,9 @@ the link to the Mac.
   The first time, macOS asks whether `security` may use "Claude
   Code-credentials" in your keychain: choose Always Allow (see
   [Claude Code](#claude-code)).
+- For the Codex section: the Codex CLI, signed in with ChatGPT. Check with
+  `codex login status`. Without it, the section says to install it, with a
+  Retry button (see [Codex](#codex)).
 - Swift 6 (Xcode or the Command Line Tools) to build
 - For the desk display: the Waveshare board, PlatformIO to build and flash
   its firmware, and Bluetooth allowed for AiMeter (macOS asks the first
@@ -115,16 +120,55 @@ expired" until you use Claude Code again.
 Model-scoped weekly limits (such as Opus) and extra usage aren't shown. The
 endpoint isn't a documented public API, so it may change.
 
+#### Codex
+
+Your ChatGPT plan's Codex limits, as the Codex CLI reports them. AiMeter
+runs the installed CLI's `codex app-server`, which talks JSON-RPC over its
+standard input and output (it isn't a network server), sends `initialize`
+and `account/rateLimits/read`, takes the answer and ends the process. Codex
+makes the request to OpenAI with its own sign-in, so AiMeter never handles
+a token, and only reads.
+
+The answer gives each window's share used, length and reset time. Which
+windows there are depends on the plan: paid plans have a 5-hour and a
+weekly window; a Free plan has one 30-day window. Limits for other models
+(such as Spark) aren't shown.
+
+AiMeter uses only an installed CLI, not the copy inside the VS Code
+extension. It looks for `codex` in this order: `$CODEX_PATH`,
+`/opt/homebrew/bin/codex`, `/usr/local/bin/codex`, `~/.local/bin`,
+`~/.npm-global/bin`, `~/.volta/bin`, `~/.bun/bin`, then the inherited
+`PATH`. If there's none, the section says "Install the Codex CLI to see
+Codex usage." with a Retry button; it looks again on every try, so it
+picks up a new install at the next poll or Retry.
+
+When `codex` is there but the read fails, the section shows why, with a
+hint to run `codex login status` in a terminal:
+
+| Shows | Means |
+| --- | --- |
+| Codex's own message (such as "Not signed in") | Codex answered with an error; the hint says to check it's signed in with ChatGPT |
+| The last lines Codex printed, or "codex exited with status N" | `codex app-server` stopped without answering |
+| "Codex took too long to answer" | No answer within 30 seconds; AiMeter stops the process |
+| "Couldn't read Codex's answer: …" | An answer without the limits in it, or not the expected JSON |
+
+If an earlier read worked, the section keeps those numbers instead, under
+a "Couldn't refresh: …" banner, as for the other sources.
+
+On the desk display, Codex has its own screen after Claude Code (see
+[The desk display](#the-desk-display)). While the CLI is missing, the Mac
+tells the display so, and the display hides that screen.
+
 ### When it refreshes
 
 Each source refreshes on its own schedule:
 
-| Trigger | Antigravity | Claude Code |
-| --- | --- | --- |
-| Regular poll | 60 seconds after the previous poll finishes | 3 minutes after the previous poll finishes |
-| Mac wakes from sleep | Straight away | Straight away, unless the last try was under 2 minutes ago |
-| You open the panel | Straight away, unless the last try was under 20 seconds ago | Likewise, and not within 2 minutes of the last try |
-| Refresh button | Straight away | Straight away, unless the last try was under 2 minutes ago |
+| Trigger | Antigravity | Claude Code | Codex |
+| --- | --- | --- | --- |
+| Regular poll | 60 seconds after the previous poll finishes | 3 minutes after the previous poll finishes | 2 minutes after the previous poll finishes |
+| Mac wakes from sleep | Straight away | Straight away, unless the last try was under 2 minutes ago | Straight away |
+| You open the panel | Straight away, unless the last try was under 20 seconds ago | Likewise, and not within 2 minutes of the last try | Like Antigravity |
+| Refresh button | Straight away | Straight away, unless the last try was under 2 minutes ago | Straight away (so does Retry) |
 
 A run of `agy usage` takes about 3 seconds, so the regular poll brings a new
 reading about every 63 seconds. At worst the numbers are about a minute
@@ -151,7 +195,7 @@ looks for `agy` in this order: `$AGY_PATH`, `~/.gemini/bin/agy`,
 
 The number is what's left of Gemini's 5-hour limit, rounded down so it
 never reads more than you have. The weekly limit, the other groups and
-Claude Code are in the panel only.
+Claude Code and Codex are in the panel only.
 
 | Shows | Means |
 | --- | --- |
@@ -205,7 +249,7 @@ The bar's colour:
 
 | Colour | When |
 | --- | --- |
-| Blue (5-hour) or green (Weekly) | At least 50% left, and not ahead of pace |
+| Blue (5-hour) or green (Weekly, or any other window, such as Codex's 30-day one) | At least 50% left, and not ahead of pace |
 | Amber | Under 50% left, or ahead of pace |
 | Red | Under 20% left, or used up |
 
@@ -213,7 +257,12 @@ A limit that hasn't started has no marker.
 
 ### The desk display
 
-The display has four screens—Summary, Mac System, Antigravity, Claude Code.
+The display has five screens—Summary, Mac System, Antigravity, Claude Code,
+Codex. The Codex screen is there only while the Mac has the Codex CLI
+installed: until the Mac first says so, and after it says the CLI is gone,
+the buttons and swipes pass over it, and a display showing it steps back to
+Claude Code. The display remembers whether Codex was there, so a restart
+keeps it.
 Press + to cycle to the next screen and – to cycle to the previous one (both
 wrap around). Touchscreen swipes: left goes to the next screen, right to the
 previous; swipe up always opens Summary, swipe down always opens Mac System.
@@ -234,6 +283,9 @@ Each **source screen** has three parts:
   left, a glowing bar with the pace marker, and when the limit resets. The
   colours and rules are the same as the panel's. The
   Antigravity screen shows Gemini's limits; Claude/GPT stay in the panel.
+  The Codex screen shows whichever limits your plan has: 5-hour and Weekly
+  on paid plans, or one 30-day card (green) on the Free plan, in the top
+  card's place.
 - a status line at the bottom: "Updated 2m ago" in grey, or the problem in
   amber, such as "Mac disconnected" or why that source's last refresh failed
 
@@ -284,13 +336,17 @@ and what the display shows about the link, are in
 Another AI company takes, on the Mac, a folder in
 `mac/Sources/AiMeterCore/Providers/` with a type conforming to
 `UsageProvider` (`UsageProvider.swift` says what it must give), and a line
-in `UsageStore.defaultProviders()`. On the display, it takes a file in
+in `UsageStore.defaultProviders()`. A provider whose readings shouldn't go
+to the display sets `showsOnDisplay` to false. On the display, it takes a file in
 `firmware/src/sources/` defining its `SourceInfo`, its icon (made with
 `firmware/tools/make_logo.swift`), and a line in `kSources`
 (`firmware/src/sources.cpp`). The provider's `deviceSource` and the
 `SourceInfo`'s `key` must match: they're the messages' `s` key.
 The summary screen shows the first two sources in `kSources`; a third
-gets its own screen but no summary card.
+(Codex) gets its own screen but no summary card. A source that needs a
+tool the Mac may lack sets `hiddenUntilHeard` in its `SourceInfo`, and its
+provider reports the missing tool with an error that offers Retry: the Mac
+then sends the display a "source absent" message (`docs/protocol.md`).
 
 ## Build and run
 
@@ -362,7 +418,7 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | --- | --- |
 | `mac/` | The macOS menu bar app, a Swift package. |
 | `mac/Sources/AiMeterCore/` | The usage model and pace math, the CPU and Memory rules (`SystemReading`) and sampler, and the display's messages (`DevicePayload`). No UI, no Bluetooth. |
-| `mac/Sources/AiMeterCore/Providers/` | `UsageProvider`, the interface each source implements, and a folder per source: `Antigravity/` (runs `agy usage` and parses it) and `ClaudeCode/` (reads Claude Code's sign-in and asks the usage endpoint). |
+| `mac/Sources/AiMeterCore/Providers/` | `UsageProvider`, the interface each source implements, and a folder per source: `Antigravity/` (runs `agy usage` and parses it), `ClaudeCode/` (reads Claude Code's sign-in and asks the usage endpoint) and `Codex/` (runs `codex app-server` and parses its rate limits). |
 | `mac/Sources/AiMeterBLE/` | `DisplayLink`: finds the display, keeps the connection, and writes messages to it. |
 | `mac/Sources/AiMeter/` | The app: `UsageStore` (polling each provider, and sending each result to the display), `BrightnessFollower` (the built-in screen's brightness, for the display), `SystemMonitor` (CPU and memory once a second, for the panel) and `SystemFollower` (sends those samples to the display), `LoginItem`, `Snapshot`, and `Views/` with one file per view. |
 | `mac/Tests/AiMeterCoreTests/` | Swift Testing tests, with a recorded `agy usage --json` answer. |
@@ -380,7 +436,7 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | `firmware/src/brightness.cpp` | The four brightness levels, saved on the board. |
 | `firmware/src/ui.cpp` | The meter screens: the summary, then one per source. |
 | `firmware/src/sources.cpp` | The sources the display has a screen for, in order. |
-| `firmware/src/sources/` | One file per source with its `SourceInfo`, and its icon as an LVGL image, generated by `firmware/tools/make_logo.swift` from the press kits of [Antigravity](https://antigravity.google/press/) and [Anthropic](https://www.anthropic.com/press-kit). |
+| `firmware/src/sources/` | One file per source with its `SourceInfo`, and its icon as an LVGL image, generated by `firmware/tools/make_logo.swift` from the press kits of [Antigravity](https://antigravity.google/press/) and [Anthropic](https://www.anthropic.com/press-kit), and OpenAI's Blossom from [openai.com/brand](https://openai.com/brand/) (made white for the black screen). |
 | `firmware/src/reading.cpp` | Pace, colour and formatting rules, the same as the Mac app's. |
 | `firmware/src/ble.cpp` | The Bluetooth LE service the Mac writes to. |
 | `firmware/src/protocol.cpp` | Parses the Mac's messages. |

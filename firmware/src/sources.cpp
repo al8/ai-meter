@@ -5,6 +5,7 @@
 const SourceInfo* const kSources[] = {
     &kAntigravitySource,
     &kClaudeSource,
+    &kCodexSource,
 };
 const int kSourceCount = sizeof kSources / sizeof kSources[0];
 

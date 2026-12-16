@@ -293,6 +293,11 @@
         cc: {
           h5: { pct: 99, pace: 78, detail: "3h 54m" },
           wk: { pct: 100, pace: 88, detail: "6d 3h" }
+        },
+        cxUpdated: "1m ago",
+        cx: {
+          h5: { pct: 89, pace: 98, ahead: true, detail: "Ahead · 29d 10h" },
+          only: "30-day"
         }
       },
       {
@@ -314,6 +319,11 @@
         cc: {
           h5: { pct: 41, pace: 66, ahead: true, detail: "Ahead · 3h 18m" },
           wk: { pct: 72, pace: 60, detail: "4d 5h" }
+        },
+        cxUpdated: "2m ago",
+        cx: {
+          h5: { pct: 39, pace: 61, ahead: true, detail: "Ahead · 3h 05m" },
+          wk: { pct: 66, pace: 58, detail: "4d 11h" }
         }
       },
       {
@@ -335,12 +345,17 @@
         cc: {
           h5: { pct: 8, pace: 42, ahead: true, detail: "Ahead · 2h 06m" },
           wk: { pct: 19, pace: 55, ahead: true, detail: "Ahead · 3d 20h" }
+        },
+        cxUpdated: "30s ago",
+        cx: {
+          h5: { pct: 15, pace: 47, ahead: true, detail: "Ahead · 1h 40m" },
+          wk: { pct: 9, pace: 40, ahead: true, detail: "Ahead · 2d 4h" }
         }
       },
       {
         key: "inactiveAlert",
         title: "4. Inactive-Tab Alert",
-        desc: "Gemini is healthy (selected), while Claude/GPT is nearly out — red dot + tinted % warns you without clicking.",
+        desc: "Gemini is healthy (selected), while Claude/GPT is nearly out — red dot + tinted % warns you without clicking. Codex CLI not installed.",
         agyUpdated: "19s ago",
         ccUpdated: "58s ago",
         agy: {
@@ -356,6 +371,12 @@
         cc: {
           h5: { pct: 64, pace: 55, detail: "2h 45m" },
           wk: { pct: 46, pace: 62, ahead: true, detail: "Ahead · 4d 8h" }
+        },
+        cxUpdated: "",
+        cx: {
+          missing: true,
+          h5: { pct: 72, pace: 60, detail: "3h 20m" },
+          wk: { pct: 81, pace: 66, detail: "5d 1h" }
         }
       }
     ];
@@ -628,6 +649,17 @@
                 ${barMiniCol("5-hour", sc.cc.h5, false)}
                 ${barMiniCol("Weekly", sc.cc.wk, true)}
               </div>
+            </div>
+            <!-- Codex Card -->
+            <div class="pop-card space-y-2">
+              <div class="flex items-baseline justify-between">
+                <span style="font-size:14px;font-weight:700;">Codex</span>
+                <span style="font-size:11.5px;color:var(--muted);">${sc.cxUpdated}</span>
+              </div>
+              ${sc.cx.missing ? `<div class="flex items-center justify-between gap-2"><span style="font-size:12px;color:var(--muted);line-height:1.4;">Install the Codex CLI to see Codex usage.</span><span class="quit-btn">Retry</span></div>` : `<div class="grid grid-cols-2 gap-2.5">
+                ${barMiniCol(sc.cx.only || "5-hour", sc.cx.h5, false)}
+                ${sc.cx.wk ? barMiniCol("Weekly", sc.cx.wk, true) : ""}
+              </div>`}
             </div>
             ${sysPos === "below" ? sysSection(sc.key) : ""}
           </div>

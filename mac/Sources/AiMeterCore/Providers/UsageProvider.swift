@@ -22,7 +22,15 @@ public protocol UsageProvider: Sendable {
     /// wakes: some sources are rate limited.
     var minimumGap: Duration { get }
 
+    /// Whether its readings go to the desk display: true unless the
+    /// provider says otherwise, for a source the display has no screen for.
+    var showsOnDisplay: Bool { get }
+
     func fetchUsage() async throws(UsageError) -> UsageReport
+}
+
+extension UsageProvider {
+    public var showsOnDisplay: Bool { true }
 }
 
 /// Why a provider couldn't read usage, in words for the panel and the
@@ -34,10 +42,15 @@ public struct UsageError: Error, Sendable, Equatable {
     public let hint: String?
     /// Don't ask again before this many seconds, when the source said so.
     public let retryAfter: TimeInterval?
+    /// Show the hint with a Retry button, in place of the warning: for a
+    /// missing tool the user can install and then come back for.
+    public let offersRetry: Bool
 
-    public init(summary: String, hint: String? = nil, retryAfter: TimeInterval? = nil) {
+    public init(summary: String, hint: String? = nil, retryAfter: TimeInterval? = nil,
+                offersRetry: Bool = false) {
         self.summary = summary
         self.hint = hint
         self.retryAfter = retryAfter
+        self.offersRetry = offersRetry
     }
 }

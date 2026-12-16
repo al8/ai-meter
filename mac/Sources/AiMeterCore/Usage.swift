@@ -4,6 +4,9 @@ import Foundation
 public enum QuotaWindow: Sendable, Equatable {
     case fiveHour
     case weekly
+    /// A window of another known length, in minutes (Codex's Free plan has
+    /// a 30-day one).
+    case minutes(Int)
     case other(String)
 
     init(raw: String?) {
@@ -14,11 +17,22 @@ public enum QuotaWindow: Sendable, Equatable {
         }
     }
 
+    /// The window for a length in minutes: 300 is the 5-hour window and
+    /// 10080 the weekly one, so they're shown and tinted as such.
+    public init(minutes: Int) {
+        switch minutes {
+        case 300: self = .fiveHour
+        case 10080: self = .weekly
+        default: self = .minutes(minutes)
+        }
+    }
+
     /// Length of the window, when known. Pace math needs it.
     public var length: TimeInterval? {
         switch self {
         case .fiveHour: 5 * 3600
         case .weekly: 7 * 86400
+        case .minutes(let m): m > 0 ? TimeInterval(m) * 60 : nil
         case .other: nil
         }
     }
@@ -27,6 +41,10 @@ public enum QuotaWindow: Sendable, Equatable {
         switch self {
         case .fiveHour: "5-hour"
         case .weekly: "Weekly"
+        case .minutes(let m):
+            if m > 0, m % 1440 == 0 { "\(m / 1440)-day" }
+            else if m > 0, m % 60 == 0 { "\(m / 60)-hour" }
+            else { "\(m)-minute" }
         case .other(let raw): raw.isEmpty ? "Limit" : raw
         }
     }

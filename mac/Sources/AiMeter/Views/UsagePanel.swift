@@ -46,7 +46,9 @@ struct UsagePanel: View {
 
     private func content(now: Date) -> some View {
         ForEach(store.sources) { source in
-            ProviderSection(source: source, now: now)
+            ProviderSection(source: source, now: now) {
+                Task { await store.refresh(source) }
+            }
         }
     }
 }
@@ -57,13 +59,16 @@ struct UsagePanel: View {
 struct ProviderSection: View {
     let source: ProviderState
     let now: Date
+    /// Reads this provider again, for the Retry button.
+    var retry: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             headerRow
-            if let report = source.report {
-                if let error = source.error {
-                    Banner(text: "Couldn't refresh: \(error.summary)", systemImage: "exclamationmark.triangle.fill")
+            switch SectionContent(report: source.report, error: source.error) {
+            case .meters(let report, let stale):
+                if let stale {
+                    Banner(text: "Couldn't refresh: \(stale.summary)", systemImage: "exclamationmark.triangle.fill")
                 }
                 if report.groups.count > 1 {
                     groupSwitcher(groups: report.groups)
@@ -71,9 +76,11 @@ struct ProviderSection: View {
                 if let active = source.selectedGroup {
                     GroupCard(group: active, now: now)
                 }
-            } else if let error = source.error {
+            case .retry(let text):
+                RetryView(text: text, isRefreshing: source.isRefreshing, retry: retry)
+            case .error(let error):
                 ErrorView(error: error)
-            } else {
+            case .loading:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
                     Text("Reading usage…").foregroundStyle(.secondary)

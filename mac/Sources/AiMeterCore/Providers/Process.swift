@@ -66,13 +66,13 @@ enum ProcessRunner {
     }
 }
 
-private final class Flag: @unchecked Sendable {
+final class Flag: @unchecked Sendable {
     private let lock = NSLock()
     private var value = false
     func set() { lock.withLock { value = true } }
     var isSet: Bool { lock.withLock { value } }
 }
 
-private final class Box: @unchecked Sendable {
+final class Box: @unchecked Sendable {
     var data = Data()
 }

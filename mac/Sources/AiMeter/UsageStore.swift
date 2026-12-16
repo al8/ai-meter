@@ -63,7 +63,7 @@ final class UsageStore {
 
     /// The providers, in panel order; the first is the menu bar's.
     static func defaultProviders() -> [any UsageProvider] {
-        [AntigravityProvider(), ClaudeCodeProvider()]
+        [AntigravityProvider(), ClaudeCodeProvider(), CodexProvider()]
     }
 
     /// `polling: false` makes a store that only refreshes when asked, for
@@ -115,6 +115,7 @@ final class UsageStore {
             now = Date()
         }
         let deviceSource = source.provider.deviceSource
+        let display = source.provider.showsOnDisplay ? self.display : nil
         let slot = "source:" + (deviceSource ?? "")
         do {
             let fresh = try await source.provider.fetchUsage()
@@ -126,8 +127,14 @@ final class UsageStore {
         } catch {
             source.error = error
             source.notBefore = error.retryAfter.map { Date().addingTimeInterval($0) }
-            display?.send(DevicePayload.failure(error.summary, clock: .at(Date()), source: deviceSource),
-                          slot: slot)
+            // A missing tool hides the source's screen rather than showing
+            // an error there (docs/protocol.md); only keyed sources can be hidden.
+            if error.offersRetry, let deviceSource {
+                display?.send(DevicePayload.absent(source: deviceSource, clock: .at(Date())), slot: slot)
+            } else {
+                display?.send(DevicePayload.failure(error.summary, clock: .at(Date()), source: deviceSource),
+                              slot: slot)
+            }
         }
     }
 

@@ -17,7 +17,8 @@ struct Bucket {
   // Minutes until the reset, as of when the reading arrived; -1 when the
   // window hasn't started.
   int32_t resetMinutes = -1;
-  // Window length in minutes: 300 for 5 hours, 10080 for a week.
+  // Window length in minutes: 300 for 5 hours, 10080 for a week, or
+  // another length (Codex's Free plan: 43200, 30 days).
   int32_t windowMinutes = 0;
 };
 
@@ -25,6 +26,9 @@ struct Group {
   char name[24] = {};
   Bucket fiveHour;
   Bucket weekly;
+  // The first limit of any other length; a screen shows it, alone, when
+  // the group has neither a 5-hour nor a weekly limit.
+  Bucket other;
 };
 
 struct Reading {
@@ -57,6 +61,11 @@ Tint tint(const Bucket& b, Pace p);
 // "<1m", "42m", "4h 10m", "3d 8h".
 void formatDuration(int32_t minutes, char* out, size_t n);
 
+// A limit's name from its window, as the Mac's QuotaWindow.label:
+// "5-hour", "Weekly", else "30-day", "2-hour" or "90-minute"; "Limit" when
+// the length isn't known.
+void formatWindow(int32_t windowMinutes, char* out, size_t n);
+
 // Whole percent, rounded down: 0.995 -> "99%".
 void formatPercent(float fraction, char* out, size_t n);
 
@@ -75,7 +84,9 @@ int32_t clockSecondsAt(const Clock& c, uint32_t nowMs);
 void formatClock(int32_t secondsOfDay, bool twelveHour, char* out, size_t n);
 
 // The screen `delta` steps from `current` (-1 back, +1 on) among `count`,
-// wrapping around. A `current` out of range starts again at 0.
-int stepScreen(int current, int delta, int count);
+// wrapping around and passing over screens whose bit is set in `hidden`. A
+// `current` out of range starts again at 0. Returns `current` when every
+// other screen is hidden.
+int stepScreen(int current, int delta, int count, uint32_t hidden = 0);
 
 }  // namespace aimeter

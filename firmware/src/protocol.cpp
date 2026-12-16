@@ -42,6 +42,11 @@ Message parseMessage(const char* data, size_t length, Reading& reading, char* er
     }
   };
 
+  if (doc["x"] == 1) {
+    takeClock();
+    return Message::Absent;
+  }
+
   if (doc["e"].is<const char*>()) {
     copyText(doc["e"].as<const char*>(), error, errorSize);
     takeClock();
@@ -94,9 +99,11 @@ Message parseMessage(const char* data, size_t length, Reading& reading, char* er
       bucket.remaining = thousandths / 1000.0f;
       int minutes = b["t"] | -1;
       bucket.resetMinutes = minutes < 0 ? -1 : minutes;
-      // Limits are told apart by their window; any other window is skipped.
+      // Limits are told apart by their window; of any other length, the
+      // first is kept (Codex's Free plan has only a 30-day one).
       if (window == kFiveHourMinutes) group.fiveHour = bucket;
       else if (window == kWeekMinutes) group.weekly = bucket;
+      else if (!group.other.present) group.other = bucket;
     }
   }
   reading = r;

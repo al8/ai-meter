@@ -16,10 +16,15 @@ struct SourceInfo {
   const char* name;          // for the serial log
   const lv_img_dsc_t* logo;  // the header's icon
   uint32_t staleAfterMs;     // "No reading for Xm" once this long passes
+  // Its screen is hidden until a message for it arrives, and again when the
+  // Mac says it's not set up ("x":1). For a source that needs a tool the
+  // Mac may not have (Codex needs the Codex CLI).
+  bool hiddenUntilHeard = false;
 };
 
 extern const SourceInfo kAntigravitySource;
 extern const SourceInfo kClaudeSource;
+extern const SourceInfo kCodexSource;
 
 // In screen order: - and + step through them.
 extern const SourceInfo* const kSources[];

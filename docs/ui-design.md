@@ -3,8 +3,9 @@
 Living design reference for the **480×480 Waveshare ESP32-C6-Touch-AMOLED-2.16** display (`firmware/src/ui.cpp`, `firmware/src/main.cpp`). Interactive browser playgrounds live in `docs/mockups/`:
 - `docs/mockups/summary-screen.html` — Summary screen (screen 0)
 - `docs/mockups/system-screen.html` — Mac System screen (screen 1)
+- `docs/mockups/codex-screen.html` — Codex screen: paid (5-hour + Weekly) and Free (one 30-day card) states, white OpenAI Blossom, hidden when the Codex CLI is missing
 - `docs/mockups/touchscreen.html` — swipe navigation playground; screen designs and values are illustrative, not accurate firmware reproductions
-- `docs/mockups/menubar-popover.html` — macOS menu bar popover (Option C1, 4 consumption states, CPU & Memory bubbles)
+- `docs/mockups/menubar-popover.html` — macOS menu bar popover (Option C1, 4 consumption states, Antigravity, Claude Code & Codex cards, CPU & Memory bubbles)
 - `docs/mockups/menubar-label.html` — macOS menu bar label: options A–F for adding thermal & memory pressure beside the %; **B chosen** (icons only when raised)
 
 ---
@@ -15,7 +16,7 @@ Living design reference for the **480×480 Waveshare ESP32-C6-Touch-AMOLED-2.16*
 | :---: | :--- | :--- |
 | `0` | `kSummaryScreen` | **Summary** — 2 AI 5-hour cards + CPU & Memory sparkline bubbles |
 | `1` | `kSystemScreen` | **System** — Detailed Mac CPU, Thermal Pressure, Memory Pressure, RAM, Swap & Compressed |
-| `2+` | `kFirstSourceScreen` | **AI Source screens** — One per configured source (`kSources[]`: Gemini, Claude, …) |
+| `2+` | `kFirstSourceScreen` | **AI Source screens** — One per configured source (`kSources[]`: Antigravity, Claude Code, Codex). Codex's is hidden while the Mac lacks the Codex CLI (`hiddenUntilHeard`) |
 
 `-` and `+` buttons, as well as left/right swipes, cycle horizontally through
 screens; swipe up always opens Summary; swipe down always opens Mac System.
