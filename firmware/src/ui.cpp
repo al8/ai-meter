@@ -286,10 +286,10 @@ void showCard(Card& c, const aimeter::Bucket* b) {
       snprintf(text, sizeof text, "Not started");
       break;
     case aimeter::Pace::Exhausted:
-      snprintf(text, sizeof text, b->resetMinutes >= 0 ? "Used up  ·  resets in %s" : "Used up", when);
+      snprintf(text, sizeof text, b->resetMinutes >= 0 ? "Used up  •  resets in %s" : "Used up", when);
       break;
     case aimeter::Pace::Ahead:
-      snprintf(text, sizeof text, b->resetMinutes >= 0 ? "Ahead of pace  ·  resets in %s" : "Ahead of pace", when);
+      snprintf(text, sizeof text, b->resetMinutes >= 0 ? "Ahead of pace  •  resets in %s" : "Ahead of pace", when);
       break;
     case aimeter::Pace::OnPace:
       snprintf(text, sizeof text, "Resets in %s", when);
