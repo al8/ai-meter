@@ -20,7 +20,8 @@ ChatGPT plan's Codex limits. Each card shows:
   quota at an even rate so far. Fill past the line means you're on track;
   fill short of it means you're on course to run out, and the bar turns
   amber. Hover over a bar for what it means right now (see [Pace](#pace))
-- when each limit resets
+- when each limit resets, as a countdown, and within 12 hours also the
+  clock time it resets at (`2h 55m · 5:15 PM`)
 
 Under the cards, two bubbles show the Mac itself, as on the display's
 summary screen: **CPU** (load, thermal pressure and a 2-minute graph) and

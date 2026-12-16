@@ -231,6 +231,7 @@
         <h1 class="text-lg font-semibold tracking-tight">Option C1 — Consumption &amp; Alert States</h1>
         <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
           <strong>CPU &amp; Memory:</strong> <em>A, below the cards, was chosen and is built</em> (<code>SystemBubbles.swift</code>); B is kept for reference. A = two bubbles mirroring the desk display's Summary screen (2-minute sparkline backdrop, thermal pill, tinted border above Nominal/Normal); B = one compact row of two chips. Same tint rules as the display (thermal / memory pressure: Nominal/Normal green, Moderate/Warning amber, Heavy+/Critical red; CPU amber ≥ 80%). Hover any value, word, dot or graph for what it is and what the current reading means.<br />
+          <strong>Reset time (proposed):</strong> when a limit resets within 12 hours, its countdown gets the clock time it resets at, on the Mac's 12- or 24-hour clock: <code>2h 55m · 5:15 PM</code> (<code>17:15</code> on a 24-hour Mac), <code>Ahead · 2h 54m · 5:14 PM</code>. Longer countdowns (weekly, 30-day) are unchanged. Mockup "now" is 2:20 PM.<br />
           Uses exact <code>AiMeterCore</code> tint rules (&lt; 20% or exhausted = red; ahead of pace or &lt; 50% = amber; else blue/green). Tab percentages and a tiny alert dot tint automatically so low quotas stay visible even on the inactive tab.
         </p>
       </div>
@@ -244,6 +245,10 @@
         <div class="ctl-seg" id="sys-pos">
           <button data-pos="below" class="on">Below cards</button>
           <button data-pos="above">Above cards</button>
+        </div>
+        <div class="ctl-seg" id="clock-fmt">
+          <button data-clk="12" class="on">12-hour Mac</button>
+          <button data-clk="24">24-hour Mac</button>
         </div>
         <button id="theme-toggle" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] cursor-pointer">
           Switch to Dark Mode
@@ -575,6 +580,20 @@
       return `<span class="info-tip">i<span class="tip-box">${text}</span></span>`;
     }
 
+    // Reset time beside the countdown when the window ends within 12 hours:
+    // "2h 55m · 5:15 PM", on the Mac's own 12- or 24-hour clock ("17:15").
+    // "Now" in the mockup is 2:20 PM.
+    const MOCK_NOW_MIN = 14 * 60 + 20;
+    let clock24 = false;
+    function withResetTime(detail) {
+      const m = /(?:(\d+)h)?\s?(?:(\d+)m)?$/.exec(detail);
+      if (!m || (!m[1] && !m[2]) || /\dd/.test(detail)) return detail;
+      const mins = (+(m[1] || 0)) * 60 + (+(m[2] || 0));
+      if (mins >= 12 * 60) return detail;
+      const t = (MOCK_NOW_MIN + mins) % 1440, h = Math.floor(t / 60), mm = String(t % 60).padStart(2, "0");
+      return `${detail} · ${clock24 ? `${h}:${mm}` : `${(h % 12) || 12}:${mm} ${h < 12 ? "AM" : "PM"}`}`;
+    }
+
     function barMiniCol(label, b, isWeekly) {
       const col = bucketColor(b, isWeekly);
       const isAlert = col === "--red" || col === "--amber";
@@ -590,7 +609,7 @@
             <div class="bar-fill" style="width:${b.pct}%;background:var(${col});"></div>
             ${b.pace !== null ? `<div class="bar-pace" style="left:calc(${b.pace}% - 1px);"></div>` : ''}
           </div>
-          <div class="truncate" style="font-size:11.5px;${detailStyle}">${b.detail}</div>
+          <div class="truncate" style="font-size:11.5px;${detailStyle}">${withResetTime(b.detail)}</div>
         </div>
       `;
     }
@@ -711,6 +730,7 @@
     }
     wireSeg("sys-option", "opt", v => { sysOption = v; });
     wireSeg("sys-pos", "pos", v => { sysPos = v; });
+    wireSeg("clock-fmt", "clk", v => { clock24 = v === "24"; });
 
     const themeBtn = document.getElementById("theme-toggle");
     themeBtn.addEventListener("click", () => {

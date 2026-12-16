@@ -102,7 +102,11 @@ struct BucketColumn: View {
 
     /// Compact copy sized for the 2-column layout; full explanation lives in `barHelp`.
     private var detail: String {
-        let dur = bucket.resetsAt.map { Format.duration($0.timeIntervalSince(now)) }
+        // The countdown, and within 12 hours the clock time it ends: "2h 55m · 5:15".
+        let dur = bucket.resetsAt.map { resetsAt in
+            let countdown = Format.duration(resetsAt.timeIntervalSince(now))
+            return Format.resetClock(resetsAt, now: now).map { "\(countdown) · \($0)" } ?? countdown
+        }
         switch pace {
         case .notStarted: return "Not started"
         case .exhausted: return dur.map { "Used up · \($0)" } ?? "Used up"

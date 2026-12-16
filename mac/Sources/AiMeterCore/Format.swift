@@ -15,6 +15,21 @@ public enum Format {
         return h == 0 ? "\(days)d" : "\(days)d \(h)h"
     }
 
+    /// The clock time a limit resets at, when that's within 12 hours, on
+    /// the Mac's own 12- or 24-hour clock ("5:15 PM", "17:15"). nil for a
+    /// reset further off, or already passed.
+    public static func resetClock(_ resetsAt: Date, now: Date, locale: Locale = .current,
+                                  timeZone: TimeZone = .current) -> String? {
+        let left = resetsAt.timeIntervalSince(now)
+        guard left > 0, left < 12 * 3600 else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.timeZone = timeZone
+        formatter.dateStyle = .none
+        formatter.timeStyle = .short
+        return formatter.string(from: resetsAt)
+    }
+
     /// Compact age since a reading: "just now", "16s ago", "2m ago", "1h 12m ago".
     public static func age(_ seconds: TimeInterval) -> String {
         let secs = Int(max(seconds, 0).rounded(.down))
