@@ -270,8 +270,12 @@ The screen slides the way the finger moved (buttons slide it sideways), and
 the display remembers which one you left it on.
 
 The **summary** shows just the 5-hour limits, a card each for Gemini
-(Antigravity) and your Claude Code plan, with the source's icon on its card
-and "5-hour" by the time. Its status line is the link's state, or the first
+(Antigravity) and your Claude Code plan, and Codex while its CLI is
+installed (its 30-day limit on the Free plan, marked "30-day"), with the
+source's icon on its card. With Codex there, the cards and the CPU and
+Memory cards below them are a little shorter, to fit. The CPU card shows
+the thermal state as its big word and the CPU % at its top right, like the
+Memory card. Its status line is the link's state, or the first
 problem with the source's name ("Claude Code · No reading for 12m"), or
 else how old the older of the two readings is.
 

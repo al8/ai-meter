@@ -109,6 +109,14 @@ void loadPresence() {
   prefs.end();
 }
 
+// The summary's AI cards: the first sources, up to three, while each is in
+// the cycle (only Codex, the third, can be left out).
+int summaryCardCount() {
+  int n = 0;
+  while (n < sourceCount && n < 3 && sources[n].present) n++;
+  return n;
+}
+
 // Screens left out of the cycle: as aimeter::stepScreen takes them.
 uint32_t hiddenScreens() {
   uint32_t mask = 0;
@@ -176,13 +184,14 @@ void updateStatus(int i, uint32_t now) {
   }
 }
 
-// The summary's status line across BLE link, Mac system stats, and the first
-// two AI sources; blank when everything is healthy. Also dims Summary CPU &
-// Memory bubbles (showing ?/Unknown) when Mac system stats are missing/stale.
+// The summary's status line across BLE link, Mac system stats, and the AI
+// sources with a summary card; blank when everything is healthy. Also dims
+// Summary CPU & Memory bubbles (showing ?/Unknown) when Mac system stats are
+// missing/stale.
 void updateSummaryStatus(uint32_t now) {
   char next[sizeof summaryStatus] = "";
   bool problem = false;
-  int count = sourceCount < 2 ? sourceCount : 2;  // the summary's cards
+  int count = summaryCardCount();
   bool connected = ble_connected();
   bool sysStale = !connected || !systemState.everHeard || (now - systemState.lastMessageMs > kSystemStaleAfterMs);
 
@@ -371,6 +380,7 @@ void setPresent(int i, bool present) {
   prefs.putBool(key, present);
   prefs.end();
   Serial.printf("aimeter: %s screen %s\n", kSources[i]->name, present ? "shown" : "hidden: not set up on the Mac");
+  ui_set_summary_cards(summaryCardCount());
   if (!present && shownScreen == kFirstSourceScreen + i) stepScreen(-1);
 }
 
@@ -461,6 +471,7 @@ void setup() {
   ui_show_system(nullptr, systemState.history);
   updateStatuses(now);
   loadPresence();
+  ui_set_summary_cards(summaryCardCount());
   shownScreen = savedScreen();
   ui_show_screen(shownScreen, kSlideNone);
   Serial.printf("aimeter: %d screens, showing %s, free heap %u\n", ui_screen_count(),

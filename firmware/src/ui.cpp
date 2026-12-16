@@ -3,6 +3,8 @@
 #include <lvgl.h>
 #include <stdio.h>
 
+#include <initializer_list>
+
 #include "board.h"
 #include "sources.h"
 
@@ -34,6 +36,7 @@ struct Card {
   lv_obj_t* paceMark;
   lv_obj_t* resets;
   lv_obj_t* pillText;  // the label in the top-right pill; nullptr for a logo
+  lv_obj_t* logo;      // the summary card's logo; nullptr elsewhere
   lv_color_t color;  // the bar's colour when nothing needs attention
 };
 
@@ -46,9 +49,10 @@ struct Screen {
   lv_obj_t* status;
 };
 
-// The summary: the first two sources' 5-hour limits as compact cards on top,
-// plus separate CPU and Memory 2-minute sparkline bubbles underneath.
-constexpr int kSummaryCards = 2;
+// The summary: the first sources' 5-hour limits as compact cards on top
+// (Antigravity, Claude Code, and Codex while it's set up on the Mac), plus
+// separate CPU and Memory 2-minute sparkline bubbles underneath.
+constexpr int kSummaryCards = 3;
 struct Summary {
   lv_obj_t* root;
   lv_obj_t* clock;
@@ -58,8 +62,7 @@ struct Summary {
   lv_obj_t* cpuPercent;
   lv_obj_t* cpuChart;
   lv_chart_series_t* cpuSeries;
-  lv_obj_t* thermalPill;
-  lv_obj_t* thermalLabel;
+  lv_obj_t* thermalLabel;  // the thermal state, CPU's big word
   lv_obj_t* memCard;
   lv_obj_t* memPercent;
   lv_obj_t* memPressure;
@@ -156,6 +159,7 @@ Card makeCard(lv_obj_t* screen, int y, const char* label, const lv_img_dsc_t* lo
   lv_obj_set_pos(c.percent, kCardPad, 14);
 
   c.pillText = nullptr;
+  c.logo = nullptr;
   if (label) {
     lv_obj_t* pill = makePill(c.box, label);
     lv_obj_align(pill, LV_ALIGN_TOP_RIGHT, -20, 22);
@@ -221,6 +225,8 @@ Card makeSummaryAiCard(lv_obj_t* screen, int y, const lv_img_dsc_t* logo, lv_col
   lv_img_set_zoom(img, 160);  // ~62.5% of 48x44 -> ~30x28 px
   lv_img_set_antialias(img, true);
   lv_obj_align(img, LV_ALIGN_TOP_RIGHT, -18, 8);
+  c.logo = img;
+  c.pillText = nullptr;
 
   c.bar = lv_bar_create(c.box);
   lv_obj_set_size(c.bar, kBarWidth, kCompactBarH);
@@ -363,7 +369,10 @@ Screen makeScreen(const SourceInfo& source) {
 
 constexpr uint32_t kSummaryAiStaleMs = 5u * 60u * 1000u;
 
-void showSummaryCard(Card& c, const aimeter::Bucket* fiveHour, const aimeter::Bucket* weekly, bool stale) {
+// `fiveHour` is the card's limit; `windowName`, when set, names it before
+// the detail ("30-day • 24d 2h"), for a source with no 5-hour limit.
+void showSummaryCard(Card& c, const aimeter::Bucket* fiveHour, const aimeter::Bucket* weekly, bool stale,
+                     const char* windowName = nullptr) {
   showCard(c, fiveHour);
   lv_obj_set_style_opa(c.box, stale ? LV_OPA_40 : LV_OPA_COVER, 0);
   if (!fiveHour || !fiveHour->present) return;
@@ -402,12 +411,65 @@ void showSummaryCard(Card& c, const aimeter::Bucket* fiveHour, const aimeter::Bu
     if (sub[0]) snprintf(combined, sizeof combined, "#FF9F0A Week %s# • %s", wkPct, sub);
     else snprintf(combined, sizeof combined, "#FF9F0A Week %s#", wkPct);
     lv_label_set_text(c.resets, combined);
+  } else if (windowName) {
+    char named[80];
+    if (sub[0]) snprintf(named, sizeof named, "%s • %s", windowName, sub);
+    else snprintf(named, sizeof named, "%s", windowName);
+    lv_label_set_text(c.resets, named);
   } else {
     lv_label_set_text(c.resets, sub);
   }
 }
 
 lv_obj_t* makeSparkline(lv_obj_t* parent, int x, int y, int w, int h, bool midline, lv_chart_series_t** seriesOut);
+
+// Lays the summary out for `cards` AI cards (docs/mockups/summary-screen.html).
+// Two: 92 px cards at y 80 and 182, 138 px CPU and Memory bubbles at 286.
+// Three (Codex set up on the Mac): 80 px cards at 74, 162 and 250, and
+// 100 px bubbles at 340, so all fit above the status line.
+void layoutSummary(int cards) {
+  const bool compact = cards >= 3;
+  const int cardH = compact ? 80 : 92;
+  const int ys[kSummaryCards] = {compact ? 74 : 80, compact ? 162 : 182, 250};
+  for (int i = 0; i < summary.cardCount; i++) {
+    Card& c = summary.cards[i];
+    if (i >= cards) {
+      lv_obj_add_flag(c.box, LV_OBJ_FLAG_HIDDEN);
+      continue;
+    }
+    lv_obj_clear_flag(c.box, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_pos(c.box, kMargin, ys[i]);
+    lv_obj_set_height(c.box, cardH);
+    lv_obj_set_y(c.percent, compact ? 10 : 14);
+    lv_obj_set_y(c.resets, compact ? 18 : 22);
+    lv_obj_set_y(c.bar, compact ? 58 : 66);
+    if (c.logo) lv_obj_align(c.logo, LV_ALIGN_TOP_RIGHT, -18, compact ? 4 : 8);
+  }
+
+  const int bubbleY = compact ? 340 : 286;
+  const int bubbleH = compact ? 100 : 138;
+  const int sparkH = bubbleH - 42;
+  const int wordY = compact ? 32 : 52;
+  const int edge = compact ? 9 : 12;  // the top and bottom rows' inset
+  for (lv_obj_t* box : {summary.cpuCard, summary.memCard}) {
+    lv_obj_set_y(box, bubbleY);
+    lv_obj_set_height(box, bubbleH);
+  }
+  for (lv_obj_t* chart : {summary.cpuChart, summary.swapChart}) {
+    lv_obj_set_pos(chart, 0, bubbleH - sparkH);
+    lv_obj_set_height(chart, sparkH);
+  }
+  lv_obj_set_y(summary.thermalLabel, wordY);
+  lv_obj_set_y(summary.memPressure, wordY);
+  lv_obj_align(summary.cpuPercent, LV_ALIGN_TOP_RIGHT, -16, edge);
+  lv_obj_align(summary.memPercent, LV_ALIGN_TOP_RIGHT, -16, edge);
+  lv_obj_align(summary.swapIo, LV_ALIGN_BOTTOM_LEFT, 16, -edge);
+  lv_obj_align(summary.swapUsed, LV_ALIGN_BOTTOM_RIGHT, -16, -edge);
+  for (lv_obj_t* box : {summary.cpuCard, summary.memCard}) {
+    lv_obj_t* title = lv_obj_get_child(box, 1);  // after the sparkline
+    lv_obj_set_y(title, edge);
+  }
+}
 
 void makeSummary() {
   constexpr int kBubbleW = 210;
@@ -421,9 +483,8 @@ void makeSummary() {
   lv_obj_align(summary.clock, LV_ALIGN_TOP_MID, 0, 18);
 
   summary.cardCount = screenCount < kSummaryCards ? screenCount : kSummaryCards;
-  const int ys[kSummaryCards] = {80, 182};
   for (int i = 0; i < summary.cardCount; i++) {
-    summary.cards[i] = makeSummaryAiCard(summary.root, ys[i], kSources[i]->logo, kBlue);
+    summary.cards[i] = makeSummaryAiCard(summary.root, 80, kSources[i]->logo, kBlue);
   }
 
   // --- Left Bottom Bubble: CPU + Full-Bleed 2m Sparkline Backdrop ---
@@ -446,20 +507,15 @@ void makeSummary() {
   lv_label_set_text(cpuTitle, "CPU");
   lv_obj_set_pos(cpuTitle, 16, 12);
 
-  summary.thermalPill = makeBox(cpuBox);
-  lv_obj_set_size(summary.thermalPill, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-  lv_obj_set_style_bg_color(summary.thermalPill, kPill, 0);
-  lv_obj_set_style_bg_opa(summary.thermalPill, LV_OPA_COVER, 0);
-  lv_obj_set_style_radius(summary.thermalPill, LV_RADIUS_CIRCLE, 0);
-  lv_obj_set_style_pad_hor(summary.thermalPill, 10, 0);
-  lv_obj_set_style_pad_ver(summary.thermalPill, 3, 0);
-  lv_obj_align(summary.thermalPill, LV_ALIGN_TOP_RIGHT, -14, 10);
-  summary.thermalLabel = makeLabel(summary.thermalPill, &lv_font_montserrat_16, kGreen);
-  lv_label_set_text(summary.thermalLabel, "--");
-
-  summary.cpuPercent = makeLabel(cpuBox, &lv_font_montserrat_48, kText);
+  // Laid out like the Memory card: CPU % small at the top right, the
+  // thermal state as the big word.
+  summary.cpuPercent = makeLabel(cpuBox, &lv_font_montserrat_16, lv_color_hex(0xE5E5EA));
   lv_label_set_text(summary.cpuPercent, "--%");
-  lv_obj_set_pos(summary.cpuPercent, 16, 52);
+  lv_obj_align(summary.cpuPercent, LV_ALIGN_TOP_RIGHT, -16, 12);
+
+  summary.thermalLabel = makeLabel(cpuBox, &lv_font_montserrat_28, kText);
+  lv_label_set_text(summary.thermalLabel, "--");
+  lv_obj_set_pos(summary.thermalLabel, 16, 52);
 
   // --- Right Bottom Bubble: Memory Pressure + Full-Bleed 2m Sparkline Backdrop ---
   lv_obj_t* memBox = makeBox(summary.root);
@@ -499,6 +555,7 @@ void makeSummary() {
 
   summary.status = makeStatus(summary.root);
   lv_obj_align(summary.status, LV_ALIGN_BOTTOM_MID, 0, -16);
+  layoutSummary(2);
 }
 
 lv_color_t systemTintColor(aimeter::SystemTint t) {
@@ -667,7 +724,11 @@ void ui_show(int source, const aimeter::Reading& reading, uint32_t nowMs) {
     setCardWindow(s.fiveHour, other.windowMinutes);
     showCard(s.fiveHour, &other);
     lv_obj_add_flag(s.weekly.box, LV_OBJ_FLAG_HIDDEN);
-    if (onSummary) showSummaryCard(*onSummary, nullptr, nullptr, true);
+    if (onSummary) {
+      char name[16];
+      aimeter::formatWindow(other.windowMinutes, name, sizeof name);
+      showSummaryCard(*onSummary, &other, nullptr, elapsed > kSummaryAiStaleMs, name);
+    }
     return;
   }
   showTwoCards(s);
@@ -699,7 +760,6 @@ void ui_show_system(const aimeter::SystemMetrics* metrics, const aimeter::System
     lv_label_set_text(summary.cpuPercent, "?%");
     lv_label_set_text(summary.thermalLabel, "Unknown");
     lv_obj_set_style_text_color(summary.thermalLabel, kSecondary, 0);
-    lv_obj_set_style_bg_color(summary.thermalPill, kPill, 0);
     lv_obj_set_style_border_opa(summary.cpuCard, LV_OPA_TRANSP, 0);
     lv_obj_set_style_opa(summary.cpuCard, LV_OPA_40, 0);
     lv_label_set_text(summary.memPercent, "?%");
@@ -771,11 +831,9 @@ void ui_show_system(const aimeter::SystemMetrics* metrics, const aimeter::System
   lv_label_set_text(summary.thermalLabel, aimeter::thermalName(metrics->thermal));
   lv_obj_set_style_text_color(summary.thermalLabel, thCol, 0);
   if (metrics->thermal >= 1) {
-    lv_obj_set_style_bg_color(summary.thermalPill, lv_color_mix(thCol, kCard, 48), 0);
     lv_obj_set_style_border_color(summary.cpuCard, thCol, 0);
     lv_obj_set_style_border_opa(summary.cpuCard, LV_OPA_60, 0);
   } else {
-    lv_obj_set_style_bg_color(summary.thermalPill, kPill, 0);
     lv_obj_set_style_border_opa(summary.cpuCard, LV_OPA_TRANSP, 0);
   }
 
@@ -854,7 +912,6 @@ void ui_set_summary_system_stale(bool stale) {
   lv_label_set_text(summary.cpuPercent, "?%");
   lv_label_set_text(summary.thermalLabel, "Unknown");
   lv_obj_set_style_text_color(summary.thermalLabel, kSecondary, 0);
-  lv_obj_set_style_bg_color(summary.thermalPill, kPill, 0);
   lv_obj_set_style_border_opa(summary.cpuCard, LV_OPA_TRANSP, 0);
   lv_obj_set_style_opa(summary.cpuCard, LV_OPA_40, 0);
   lv_label_set_text(summary.memPercent, "?%");
@@ -865,6 +922,8 @@ void ui_set_summary_system_stale(bool stale) {
   lv_obj_set_style_border_opa(summary.memCard, LV_OPA_TRANSP, 0);
   lv_obj_set_style_opa(summary.memCard, LV_OPA_40, 0);
 }
+
+void ui_set_summary_cards(int count) { layoutSummary(count < summary.cardCount ? count : summary.cardCount); }
 
 void ui_set_system_status(const char* text, bool problem) { setStatus(systemScreen.status, text, problem); }
 
