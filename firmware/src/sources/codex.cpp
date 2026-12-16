@@ -6,4 +6,4 @@
 extern "C" const lv_img_dsc_t openai_logo;  // openai_logo.c
 
 // The Mac asks every 2 minutes.
-const SourceInfo kCodexSource = {"codex", "Codex", &openai_logo, 10 * 60 * 1000, /*hiddenUntilHeard=*/true};
+const SourceInfo kCodexSource = {"codex", "Codex", &openai_logo, 10 * 60 * 1000};

@@ -7,6 +7,7 @@ import Foundation
 /// {"c":54000,"g":[{"b":[{"r":912,"t":192,"w":300},…],"n":"Gemini"},…],"h":12,"v":1}
 /// {"c":54000,"e":"agy usage timed out","h":12,"v":1}
 /// {"c":54000,"h":12,"s":"codex","v":1,"x":1}
+/// {"v":1,"x":1}
 /// {"l":562,"v":1}
 /// {"c":54000,"h":12,"m":{"cp":26,"cpu":82,"io":142,"mp":1,"pct":86,"sw":54,"th":1,"tot":360,"u":308},"v":1}
 /// ```
@@ -48,9 +49,10 @@ public enum DevicePayload {
                            c: clock?.secondsSinceMidnight, h: clock?.hourCycle, s: source))
     }
 
-    /// The source isn't set up on the Mac (the Codex CLI is missing): the
-    /// display hides its screen until a reading or failure comes again.
-    public static func absent(source: String, clock: DeviceClock? = nil) -> Data {
+    /// The source isn't set up on the Mac (its tool is missing, or Claude
+    /// Code isn't signed in): the display hides its screen until a reading or
+    /// failure comes again. `source` nil is Antigravity, as in a reading.
+    public static func absent(source: String?, clock: DeviceClock? = nil) -> Data {
         encode(WireAbsent(v: version, x: 1, s: source, c: clock?.secondsSinceMidnight, h: clock?.hourCycle))
     }
 
@@ -133,7 +135,7 @@ public enum DevicePayload {
     struct WireGroup: Encodable { let n: String; let b: [WireBucket] }
     struct WireBucket: Encodable, Equatable { let w: Int; let r: Int; let t: Int }
     struct WireBrightness: Encodable { let v: Int; let l: Int }
-    struct WireAbsent: Encodable { let v: Int; let x: Int; let s: String; let c: Int?; let h: Int? }
+    struct WireAbsent: Encodable { let v: Int; let x: Int; let s: String?; let c: Int?; let h: Int? }
     struct WireFailure: Encodable { let v: Int; let e: String; let c: Int?; let h: Int?; let s: String? }
     struct WireSystem: Encodable { let v: Int; let m: WireSystemMetrics; let c: Int?; let h: Int? }
     struct WireSystemMetrics: Encodable {

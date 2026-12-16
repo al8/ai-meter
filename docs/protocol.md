@@ -93,27 +93,30 @@ message in its status line.
 
 ### A source that's not installed
 
-A source can depend on a tool the Mac may not have: Codex needs the Codex
-CLI. While it's missing, the Mac sends this after each refresh instead of a
-failure:
+Not every Mac has every source: Antigravity needs `agy`, Claude Code needs
+its sign-in in the keychain, and Codex needs the Codex CLI. While a source
+is missing, the Mac sends this after each refresh instead of a failure:
 
 ```json
 {"c":54000,"h":12,"s":"codex","v":1,"x":1}
 ```
 
+For Antigravity, `s` is left out, as in its readings: `{"v":1,"x":1}`.
+
 | Key | Meaning |
 | --- | --- |
 | `x` | `1`: the source isn't set up on the Mac. |
-| `s` | The source, as in a reading. |
+| `s` | The source, as in a reading; left out for Antigravity. |
 | `c`, `h` | Optional, as in a reading. |
 
-The display hides that source's screen: `-`, `+` and swipes skip it, and
-if it was showing, the display steps back to the previous screen. Codex's
-screen is also hidden until the first Codex message arrives. Any reading
-or failure for the source shows the screen again. The display remembers
-whether it last saw the source, so a restart doesn't hide a screen the Mac
-still feeds. A display with older firmware has no Codex screen and ignores
-Codex messages.
+The display hides that source's screen and its summary card: `-`, `+`
+and swipes skip the screen, and if it was showing, the display steps back
+to the previous screen. Every source's screen is also hidden until the
+first message for it arrives. Any reading or failure for the source shows
+it again. The display remembers whether it last saw each source, so a
+restart doesn't hide a screen the Mac still feeds. With no source set up,
+the summary says "No AI tools on the Mac" (once the Mac has said so for
+every source). A display with older firmware ignores this message.
 
 ### Screen brightness
 

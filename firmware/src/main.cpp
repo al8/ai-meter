@@ -33,10 +33,11 @@ struct SourceState {
   uint32_t lastMessageMs = 0;
   char status[64] = "";  // the status line last drawn
   bool problem = false;  // whether that line is a problem
-  // Whether its screen is in the cycle. Always for most sources; for one
-  // hidden until heard (Codex), whether the Mac last said it's set up,
-  // kept on the board so a restart doesn't hide it.
-  bool present = true;
+  // Whether its screen is in the cycle: whether the Mac last said it's set
+  // up there. Kept on the board so a restart doesn't hide it; false until
+  // the Mac first says.
+  bool present = false;
+  bool known = false;  // the Mac has said, now or before a restart
 };
 
 constexpr int kMaxSources = 8;
@@ -93,28 +94,44 @@ constexpr int kSwipeDistance = 64;
 constexpr const char* kPrefsNamespace = "aimeter";
 constexpr const char* kScreenKey = "view";
 
-// The board's key for whether a source hidden until heard was last set up
-// on the Mac: "on_codex" (NVS keys are at most 15 characters).
-void presentKey(int i, char* out, size_t n) { snprintf(out, n, "on_%s", kSources[i]->key); }
+// The board's key for whether a source was last set up on the Mac:
+// "on_claude", "on_codex", "on_antigravity" (Antigravity's `s` key is "").
+// NVS keys are at most 15 characters.
+void presentKey(int i, char* out, size_t n) {
+  snprintf(out, n, "on_%s", kSources[i]->key[0] ? kSources[i]->key : "antigravity");
+}
 
 void loadPresence() {
   Preferences prefs;
   prefs.begin(kPrefsNamespace, /*readOnly=*/false);
   for (int i = 0; i < sourceCount; i++) {
-    if (!kSources[i]->hiddenUntilHeard) continue;
     char key[16];
     presentKey(i, key, sizeof key);
+    sources[i].known = prefs.isKey(key);
     sources[i].present = prefs.getBool(key, false);
   }
   prefs.end();
 }
 
-// The summary's AI cards: the first sources, up to three, while each is in
-// the cycle (only Codex, the third, can be left out).
-int summaryCardCount() {
+// The sources with a summary card: those set up on the Mac, in order, up
+// to three. Returns how many; their indexes go in `out`.
+int summarySources(int* out) {
   int n = 0;
-  while (n < sourceCount && n < 3 && sources[n].present) n++;
+  for (int i = 0; i < sourceCount && n < 3; i++) {
+    if (sources[i].present) out[n++] = i;
+  }
   return n;
+}
+
+// Gives the summary its cards for the sources set up now, and fills them.
+void applySummarySources(uint32_t now) {
+  int list[3];
+  int n = summarySources(list);
+  // "No AI tools on the Mac" only once the Mac has said so for every source.
+  bool allKnown = true;
+  for (int i = 0; i < sourceCount; i++) allKnown &= sources[i].known;
+  ui_set_summary_sources(list, n, allKnown);
+  for (int k = 0; k < n; k++) ui_show(list[k], sources[list[k]].reading, now);
 }
 
 // Screens left out of the cycle: as aimeter::stepScreen takes them.
@@ -191,7 +208,8 @@ void updateStatus(int i, uint32_t now) {
 void updateSummaryStatus(uint32_t now) {
   char next[sizeof summaryStatus] = "";
   bool problem = false;
-  int count = summaryCardCount();
+  int list[3];
+  int count = summarySources(list);
   bool connected = ble_connected();
   bool sysStale = !connected || !systemState.everHeard || (now - systemState.lastMessageMs > kSystemStaleAfterMs);
 
@@ -204,7 +222,8 @@ void updateSummaryStatus(uint32_t now) {
   int staleAiCount = 0;
   int firstStaleAi = -1;
   int firstErrorAi = -1;
-  for (int i = 0; i < count; i++) {
+  for (int k = 0; k < count; k++) {
+    int i = list[k];
     if (sources[i].everHeard) anyAiHeard = true;
     if (sources[i].failure[0] && firstErrorAi < 0) firstErrorAi = i;
     bool aiStale = !sources[i].everHeard ||
@@ -371,7 +390,9 @@ void stepScreen(int delta) {
 // remembers it. Off the screen being shown, the display steps back.
 void setPresent(int i, bool present) {
   SourceState& s = sources[i];
-  if (!kSources[i]->hiddenUntilHeard || s.present == present) return;
+  bool wasKnown = s.known;
+  s.known = true;
+  if (s.present == present && wasKnown) return;
   s.present = present;
   Preferences prefs;
   prefs.begin(kPrefsNamespace, /*readOnly=*/false);
@@ -380,7 +401,7 @@ void setPresent(int i, bool present) {
   prefs.putBool(key, present);
   prefs.end();
   Serial.printf("aimeter: %s screen %s\n", kSources[i]->name, present ? "shown" : "hidden: not set up on the Mac");
-  ui_set_summary_cards(summaryCardCount());
+  applySummarySources(millis());
   if (!present && shownScreen == kFirstSourceScreen + i) stepScreen(-1);
 }
 
@@ -471,7 +492,7 @@ void setup() {
   ui_show_system(nullptr, systemState.history);
   updateStatuses(now);
   loadPresence();
-  ui_set_summary_cards(summaryCardCount());
+  applySummarySources(now);
   shownScreen = savedScreen();
   ui_show_screen(shownScreen, kSlideNone);
   Serial.printf("aimeter: %d screens, showing %s, free heap %u\n", ui_screen_count(),

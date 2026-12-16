@@ -128,8 +128,8 @@ final class UsageStore {
             source.error = error
             source.notBefore = error.retryAfter.map { Date().addingTimeInterval($0) }
             // A missing tool hides the source's screen rather than showing
-            // an error there (docs/protocol.md); only keyed sources can be hidden.
-            if error.offersRetry, let deviceSource {
+            // an error there (docs/protocol.md).
+            if error.offersRetry {
                 display?.send(DevicePayload.absent(source: deviceSource, clock: .at(Date())), slot: slot)
             } else {
                 display?.send(DevicePayload.failure(error.summary, clock: .at(Date()), source: deviceSource),
@@ -138,15 +138,10 @@ final class UsageStore {
         }
     }
 
-    /// The group the menu bar shows: Gemini, or the first if none is named so.
-    static func mainGroup(of report: UsageReport) -> QuotaGroup? {
-        report.groups.first { $0.name.localizedCaseInsensitiveContains("gemini") } ?? report.groups.first
-    }
-
     /// The report with the menu bar's group first: the display shows the
     /// first group of each provider.
     static func mainGroupFirst(_ report: UsageReport) -> UsageReport {
-        guard let main = mainGroup(of: report) else { return report }
+        guard let main = report.mainGroup else { return report }
         let rest = report.groups.filter { $0.id != main.id }
         return UsageReport(groups: [main] + rest, fetchedAt: report.fetchedAt)
     }
@@ -161,17 +156,10 @@ final class UsageStore {
         }
     }
 
-    /// Menu bar text: what's left of the first provider's (Antigravity's)
-    /// Gemini 5-hour limit, "91%". The panel has the rest. Falls back to
-    /// the first group if none is named Gemini. "?%" when the last refresh
-    /// failed (the panel says why) or there's nothing to show; "…" before
-    /// the first read.
+    /// Menu bar text: what's left of the first set-up source's main limit
+    /// (Antigravity's Gemini 5-hour, else Claude Code's, else Codex's), as
+    /// `MenuBarText` decides.
     func menuBarText(at now: Date) -> String {
-        guard let main = sources.first else { return "?%" }
-        if main.error != nil { return "?%" }
-        guard let report = main.report else { return "…" }
-        guard let group = Self.mainGroup(of: report), let fiveHour = group.fiveHour
-        else { return "?%" }
-        return Format.percent(fiveHour.current(at: now).remaining)
+        MenuBarText.text(for: sources.map { (report: $0.report, error: $0.error) }, at: now)
     }
 }

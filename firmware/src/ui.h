@@ -34,9 +34,12 @@ void ui_show_system(const aimeter::SystemMetrics* metrics, const aimeter::System
 // system metrics are missing or stale (> 10 s), restoring full opacity when fresh.
 void ui_set_summary_system_stale(bool stale);
 
-// How many AI cards the summary shows: the first `count` sources'. Two, or
-// three while Codex is set up on the Mac; the layout tightens for three.
-void ui_set_summary_cards(int count);
+// The sources the summary has AI cards for, in order (indexes into
+// kSources, at most 3): those set up on the Mac. The layout follows the count
+// (docs/mockups/summary-screen.html). With none, `hint` shows a card saying
+// the Mac has no AI tools (not before the board knows which it has). Call
+// ui_show for them afterwards to fill the cards.
+void ui_set_summary_sources(const int* sources, int count, bool hint);
 
 // The header's time on every screen, e.g. "3:00 PM"; "" until the Mac has
 // sent the time.

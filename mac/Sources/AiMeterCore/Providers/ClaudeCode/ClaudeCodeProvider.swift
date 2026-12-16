@@ -38,21 +38,29 @@ public struct ClaudeCodeProvider: UsageProvider {
         // Long enough to answer the Keychain's permission prompt.
         let outcome = await ProcessRunner.run(
             Self.security, arguments: ["find-generic-password", "-s", Self.keychainService, "-w"], timeout: 60)
-        switch outcome {
-        case .exited(0, let stdout, _):
+        if case .exited(0, let stdout, _) = outcome {
             if let credentials = ClaudeCodeUsageParser.credentials(from: stdout) { return credentials }
             throw UsageError(summary: "Couldn't read Claude Code's sign-in",
                              hint: "The Keychain item \"\(Self.keychainService)\" isn't in the expected format.")
-        case .exited(44, _, _):
-            // errSecItemNotFound.
-            throw UsageError(summary: "Claude Code isn't signed in",
-                             hint: "Sign in to Claude Code (run `claude`), then refresh.")
-        default:
-            throw UsageError(
-                summary: "Couldn't read Claude Code's sign-in",
-                hint: "macOS asks whether \"security\" may use \"\(Self.keychainService)\" in your keychain: choose Always Allow, then refresh."
-            )
         }
+        if case .exited(let status, _, _) = outcome { throw Self.keychainError(status: status) }
+        throw Self.keychainError(status: nil)
+    }
+
+    /// Why `security` didn't give the sign-in: its exit status, or nil when
+    /// it didn't run or answer.
+    static func keychainError(status: Int32?) -> UsageError {
+        if status == 44 {
+            // errSecItemNotFound: Claude Code isn't set up on this Mac. The
+            // panel offers Retry, and the display hides the Claude screen.
+            return UsageError(summary: "Claude Code isn't signed in",
+                              hint: "Sign in to Claude Code (run `claude`) to see its usage.",
+                              offersRetry: true)
+        }
+        return UsageError(
+            summary: "Couldn't read Claude Code's sign-in",
+            hint: "macOS asks whether \"security\" may use \"\(Self.keychainService)\" in your keychain: choose Always Allow, then refresh."
+        )
     }
 
     private func fetch(with credentials: ClaudeCodeUsageParser.Credentials) async throws(UsageError) -> UsageReport {

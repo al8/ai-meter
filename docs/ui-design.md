@@ -14,9 +14,9 @@ Living design reference for the **480×480 Waveshare ESP32-C6-Touch-AMOLED-2.16*
 
 | Index | Constant | Screen |
 | :---: | :--- | :--- |
-| `0` | `kSummaryScreen` | **Summary** — 2 AI 5-hour cards (3 with Codex) + CPU & Memory sparkline bubbles |
+| `0` | `kSummaryScreen` | **Summary** — an AI 5-hour card per source set up on the Mac (0–3) + CPU & Memory sparkline bubbles |
 | `1` | `kSystemScreen` | **System** — Detailed Mac CPU, Thermal Pressure, Memory Pressure, RAM, Swap & Compressed |
-| `2+` | `kFirstSourceScreen` | **AI Source screens** — One per configured source (`kSources[]`: Antigravity, Claude Code, Codex). Codex's is hidden while the Mac lacks the Codex CLI (`hiddenUntilHeard`) |
+| `2+` | `kFirstSourceScreen` | **AI Source screens** — One per configured source (`kSources[]`: Antigravity, Claude Code, Codex). Each is hidden until the Mac first reports it, and while the Mac says it isn't set up there |
 
 `-` and `+` buttons, as well as left/right swipes, cycle horizontally through
 screens; swipe up always opens Summary; swipe down always opens Mac System.
@@ -40,11 +40,11 @@ The active screen index is persisted in NVS (`aimeter/view`).
 
 Top-to-bottom layout:
 1. **Clock:** Centered 48 pt white time at `y = 18`.
-2. **Compact AI cards** (`makeSummaryAiCard`, laid out by `layoutSummary`): Antigravity and Claude Code as two `432×92` cards at `y = 80` and `y = 182`; while Codex is set up on the Mac, three `432×80` cards at `y = 74`, `162` and `250` (in the 80 px cards: `%` at `y = 10`, text at `18`, bar at `58`). Codex's card shows its 5-hour limit, or on the Free plan its 30-day limit as `30-day • <detail>`.
+2. **Compact AI cards** (`makeSummaryAiCard`, laid out by `layoutSummary`), one per source set up on the Mac, in `kSources` order (`ui_set_summary_sources` maps cards to sources and sets their logos): three → `432×80` cards at `y = 74`, `162` and `250` (`%` at `y = 10`, text at `18`, bar at `58`); two → `432×92` cards at `y = 80` and `182`; one → a `432×92` card at `y = 80`; none → a dim hint card there, "No AI tools on the Mac / Antigravity, Claude Code or Codex", shown only once the Mac has reported every source (or the board remembers it). Codex's card shows its 5-hour limit, or on the Free plan its 30-day limit as `30-day • <detail>`.
    - Clean 2-row layout: `36 pt %` left (`x = 24`), `22 pt` bright `#C7C7CC` reset / conditional amber `Week XX% •` text right beside it (`x = 126`, `244 px` wide), real source logo (`kSources[i]->logo`, 48×44, `zoom = 160`) top-right, over a slim full-width `8 px` glowing bar + `3×16 px` pace marker (`y = 66`).
    - **Conditional Weekly warning:** Only surfaced when `weekly.remaining < 0.25f` or `weekly.remaining < fiveHour.remaining`, prepended in amber as `#FF9F0A Week XX%# • <dur>`.
    - **Stale dimming:** When a source's reading is > 5 minutes old (`kSummaryAiStaleMs = 5 * 60 * 1000`), the AI card dims to `LV_OPA_40` (returns to `LV_OPA_COVER` when fresh).
-3. **Two side-by-side System bubbles** (`210×138` at `y = 286`; `210×100` at `y = 340` with three AI cards; `12 px` gap; sparkline height is the bubble's minus 42):
+3. **Two side-by-side System bubbles** (`210×100` at `y = 340` with three AI cards, `210×138` at `y = 286` with two, `210×240` at `y = 184` with one or none; `12 px` gap; sparkline height is the bubble's minus 42):
    - **Left — CPU (`x = 24`):** laid out like Memory: `"CPU"` title top-left, bright `#E5E5EA` CPU `%` (16 pt) top-right, 28 pt thermal state word (`Nominal`/`Moderate`/`Heavy`…, tinted like the old pill's text), over a full-bleed bottom-aligned 2-minute (120-point) `lv_chart` sparkline backdrop (no `"2m"` label). Colored 2 px border when thermal is above Nominal.
    - **Right — Memory (`x = 246`):** `"MEMORY"` title top-left, bright `#E5E5EA` RAM `%` top-right, 28 pt pressure word (`Normal`/`Warning`/`Critical`), bottom-left Swap I/O (`0 MB/s` in `#E5E5EA`, `#FFFFFF` when active ≥ 1 MB/s), bottom-right conditional `Swap X.XG` shown **only** when `memPressure >= 1` (Warning/Critical), over a full-bleed `210×96` bottom-aligned 2-minute log-scaled Swap I/O sparkline backdrop. Colored 2 px border on Warning/Critical.
    - **Stale / missing Mac stats (`> 10 s` or disconnected):** Both CPU & Memory bubbles dim to `LV_OPA_40`, clear warning borders, and display `?%`, `Unknown` (thermal & pressure), and `? MB/s`.

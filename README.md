@@ -4,7 +4,8 @@ A macOS menu bar meter for your AI usage limits, Google Antigravity's,
 Claude Code's and Codex's, and a desk display that shows them.
 
 The menu bar shows how much of Gemini's 5-hour limit is left, such as
-`91%`. It updates about once a minute, and shows `?%` when a refresh fails;
+`91%` (or, without Antigravity, the next source's: see
+[The menu bar number](#the-menu-bar-number)). It updates about once a minute, and shows `?%` when a refresh fails;
 the panel says why. When the Mac is under thermal or memory pressure, a
 thermometer or memory chip appears beside it (see
 [The menu bar number](#the-menu-bar-number)). Click it to open a panel with a section for each source:
@@ -98,6 +99,9 @@ since it last refilled.
 AiMeter doesn't call Antigravity's internal language server. Its API needs a
 token the app passes privately, so outside tools get turned away.
 
+Without `agy` on the Mac, the section says "Install Antigravity to see its
+usage." with a Retry button, and the display hides its Antigravity screen.
+
 #### Claude Code
 
 Your Claude plan's own limits, the ones Claude Code's `/usage` shows: the
@@ -115,7 +119,10 @@ AiMeter only reads the token. It never refreshes it (Claude Code does that
 when you use it), and never stores it, logs it or sends it anywhere but
 api.anthropic.com. If Claude Code hasn't been used for a while, its token
 may have run out: the section and the display say "Claude Code sign-in
-expired" until you use Claude Code again.
+expired" until you use Claude Code again. If Claude Code has never been
+signed in on this Mac (no keychain item), the section says "Sign in to
+Claude Code (run `claude`) to see its usage." with a Retry button, and the
+display hides its Claude Code screen.
 
 Model-scoped weekly limits (such as Opus) and extra usage aren't shown. The
 endpoint isn't a documented public API, so it may change.
@@ -195,13 +202,16 @@ looks for `agy` in this order: `$AGY_PATH`, `~/.gemini/bin/agy`,
 
 The number is what's left of Gemini's 5-hour limit, rounded down so it
 never reads more than you have. The weekly limit, the other groups and
-Claude Code and Codex are in the panel only.
+Claude Code and Codex are in the panel only. Without Antigravity on the
+Mac, it's the first source that is there: Claude Code's 5-hour limit, else
+Codex's (its 30-day limit on the Free plan).
 
 | Shows | Means |
 | --- | --- |
 | `91%` | 91% of Gemini's 5-hour limit is left. |
 | `…` | The first reading hasn't arrived yet. |
 | `?%` | The last refresh failed. The panel says why and keeps showing the last good reading, if there was one. |
+| `–` | None of Antigravity, Claude Code and Codex is set up on this Mac. |
 
 After the number, the Mac's own pressure shows only when it's raised, and
 nothing shows while both are normal. It's checked every second, apart from
@@ -257,12 +267,13 @@ A limit that hasn't started has no marker.
 
 ### The desk display
 
-The display has five screens—Summary, Mac System, Antigravity, Claude Code,
-Codex. The Codex screen is there only while the Mac has the Codex CLI
-installed: until the Mac first says so, and after it says the CLI is gone,
-the buttons and swipes pass over it, and a display showing it steps back to
-Claude Code. The display remembers whether Codex was there, so a restart
-keeps it.
+The display has up to five screens—Summary, Mac System, Antigravity,
+Claude Code, Codex. An AI source's screen, and its summary card, are there
+only while the Mac has that source set up (`agy` installed, Claude Code
+signed in, the Codex CLI installed): until the Mac first says so, and after
+it says the source is gone, the buttons and swipes pass over the screen,
+and a display showing it steps back to the previous one. The display
+remembers which sources were there, so a restart keeps them.
 Press + to cycle to the next screen and – to cycle to the previous one (both
 wrap around). Touchscreen swipes: left goes to the next screen, right to the
 previous; swipe up always opens Summary, swipe down always opens Mac System.

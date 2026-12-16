@@ -19,6 +19,13 @@ public struct AntigravityProvider: UsageProvider {
         do {
             return try await cli.fetchUsage()
         } catch {
+            if error == .notInstalled {
+                // Not set up on this Mac: the panel offers Retry, and the
+                // display hides the Antigravity screen.
+                throw UsageError(summary: error.summary,
+                                 hint: "Install Antigravity to see its usage.",
+                                 offersRetry: true)
+            }
             throw UsageError(summary: error.summary, hint: Self.hint(for: error))
         }
     }

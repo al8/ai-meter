@@ -57,7 +57,9 @@ struct Summary {
   lv_obj_t* root;
   lv_obj_t* clock;
   Card cards[kSummaryCards];
-  int cardCount;
+  int cardCount;                     // cards made: one per source, up to 3
+  int slotSource[kSummaryCards];     // the source each card shows, or -1
+  lv_obj_t* emptyCard;               // the hint card while no AI source is set up
   lv_obj_t* cpuCard;
   lv_obj_t* cpuPercent;
   lv_obj_t* cpuChart;
@@ -424,12 +426,16 @@ void showSummaryCard(Card& c, const aimeter::Bucket* fiveHour, const aimeter::Bu
 lv_obj_t* makeSparkline(lv_obj_t* parent, int x, int y, int w, int h, bool midline, lv_chart_series_t** seriesOut);
 
 // Lays the summary out for `cards` AI cards (docs/mockups/summary-screen.html).
-// Two: 92 px cards at y 80 and 182, 138 px CPU and Memory bubbles at 286.
-// Three (Codex set up on the Mac): 80 px cards at 74, 162 and 250, and
-// 100 px bubbles at 340, so all fit above the status line.
+// Three: 80 px cards at 74, 162 and 250, and 100 px CPU and Memory bubbles at
+// 340, so all fit above the status line. Two: 92 px cards at 80 and 182,
+// 138 px bubbles at 286. One, or none (the hint card in its place): a 92 px
+// card at 80, and 240 px bubbles at 184.
 void layoutSummary(int cards) {
   const bool compact = cards >= 3;
+  const bool tall = cards <= 1;
   const int cardH = compact ? 80 : 92;
+  if (cards == 0) lv_obj_clear_flag(summary.emptyCard, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_add_flag(summary.emptyCard, LV_OBJ_FLAG_HIDDEN);
   const int ys[kSummaryCards] = {compact ? 74 : 80, compact ? 162 : 182, 250};
   for (int i = 0; i < summary.cardCount; i++) {
     Card& c = summary.cards[i];
@@ -446,10 +452,10 @@ void layoutSummary(int cards) {
     if (c.logo) lv_obj_align(c.logo, LV_ALIGN_TOP_RIGHT, -18, compact ? 4 : 8);
   }
 
-  const int bubbleY = compact ? 340 : 286;
-  const int bubbleH = compact ? 100 : 138;
+  const int bubbleY = compact ? 340 : (tall ? 184 : 286);
+  const int bubbleH = compact ? 100 : (tall ? 240 : 138);
   const int sparkH = bubbleH - 42;
-  const int wordY = compact ? 32 : 52;
+  const int wordY = compact ? 32 : (tall ? 96 : 52);
   const int edge = compact ? 9 : 12;  // the top and bottom rows' inset
   for (lv_obj_t* box : {summary.cpuCard, summary.memCard}) {
     lv_obj_set_y(box, bubbleY);
@@ -485,7 +491,22 @@ void makeSummary() {
   summary.cardCount = screenCount < kSummaryCards ? screenCount : kSummaryCards;
   for (int i = 0; i < summary.cardCount; i++) {
     summary.cards[i] = makeSummaryAiCard(summary.root, 80, kSources[i]->logo, kBlue);
+    summary.slotSource[i] = -1;
   }
+
+  // In the first card's place while no AI source is set up on the Mac.
+  summary.emptyCard = makeBox(summary.root);
+  lv_obj_set_size(summary.emptyCard, kCardWidth, 92);
+  lv_obj_set_pos(summary.emptyCard, kMargin, 80);
+  lv_obj_set_style_bg_color(summary.emptyCard, kCard, 0);
+  lv_obj_set_style_bg_opa(summary.emptyCard, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(summary.emptyCard, 22, 0);
+  lv_obj_t* emptyTitle = makeLabel(summary.emptyCard, &lv_font_montserrat_22, kSecondary);
+  lv_label_set_text(emptyTitle, "No AI tools on the Mac");
+  lv_obj_set_pos(emptyTitle, kCardPad, 20);
+  lv_obj_t* emptyHint = makeLabel(summary.emptyCard, &lv_font_montserrat_16, lv_color_hex(0x6E6E73));
+  lv_label_set_text(emptyHint, "Antigravity, Claude Code or Codex");
+  lv_obj_set_pos(emptyHint, kCardPad, 54);
 
   // --- Left Bottom Bubble: CPU + Full-Bleed 2m Sparkline Backdrop ---
   lv_obj_t* cpuBox = makeBox(summary.root);
@@ -555,7 +576,8 @@ void makeSummary() {
 
   summary.status = makeStatus(summary.root);
   lv_obj_align(summary.status, LV_ALIGN_BOTTOM_MID, 0, -16);
-  layoutSummary(2);
+  layoutSummary(0);
+  lv_obj_add_flag(summary.emptyCard, LV_OBJ_FLAG_HIDDEN);
 }
 
 lv_color_t systemTintColor(aimeter::SystemTint t) {
@@ -703,7 +725,10 @@ int ui_screen_count() { return screenCount + kFirstSourceScreen; }
 void ui_show(int source, const aimeter::Reading& reading, uint32_t nowMs) {
   if (!validSource(source)) return;
   Screen& s = screens[source];
-  Card* onSummary = source < summary.cardCount ? &summary.cards[source] : nullptr;
+  Card* onSummary = nullptr;
+  for (int k = 0; k < summary.cardCount; k++) {
+    if (summary.slotSource[k] == source) onSummary = &summary.cards[k];
+  }
   if (!reading.ok || reading.groupCount == 0) {
     showTwoCards(s);
     showCard(s.fiveHour, nullptr);
@@ -923,7 +948,15 @@ void ui_set_summary_system_stale(bool stale) {
   lv_obj_set_style_opa(summary.memCard, LV_OPA_40, 0);
 }
 
-void ui_set_summary_cards(int count) { layoutSummary(count < summary.cardCount ? count : summary.cardCount); }
+void ui_set_summary_sources(const int* list, int count, bool hint) {
+  if (count > summary.cardCount) count = summary.cardCount;
+  for (int k = 0; k < summary.cardCount; k++) {
+    summary.slotSource[k] = k < count ? list[k] : -1;
+    if (k < count && summary.cards[k].logo) lv_img_set_src(summary.cards[k].logo, kSources[list[k]]->logo);
+  }
+  layoutSummary(count);
+  if (!hint) lv_obj_add_flag(summary.emptyCard, LV_OBJ_FLAG_HIDDEN);
+}
 
 void ui_set_system_status(const char* text, bool problem) { setStatus(systemScreen.status, text, problem); }
 

@@ -114,6 +114,18 @@ void test_codex_protocol_examples() {
   TEST_ASSERT_EQUAL(54000, later.secondsOfDay);  // the clock still comes through
 }
 
+// Antigravity, the keyless source, not installed: the Mac's DevicePayloadTests
+// encodes the same string.
+void test_antigravity_absent_has_no_source_key() {
+  Reading r;
+  char error[64], source[kMaxSourceBytes];
+  Clock clock;
+  const std::string absent = R"({"v":1,"x":1})";
+  TEST_ASSERT_EQUAL(int(Message::Absent), int(parseMessage(absent.data(), absent.size(), r, error, sizeof error,
+                                                              clock, source, sizeof source)));
+  TEST_ASSERT_EQUAL_STRING("", source);
+}
+
 void test_paid_codex_keeps_five_hour_and_weekly() {
   Reading r;
   parse(R"({"g":[{"b":[{"r":580,"t":150,"w":300},{"r":950,"t":5040,"w":10080}],"n":"Plan"}],"s":"codex","v":1})", r);
@@ -515,6 +527,7 @@ int main() {
   RUN_TEST(test_screens_step_and_wrap);
   RUN_TEST(test_screens_skip_hidden_ones);
   RUN_TEST(test_codex_protocol_examples);
+  RUN_TEST(test_antigravity_absent_has_no_source_key);
   RUN_TEST(test_paid_codex_keeps_five_hour_and_weekly);
   RUN_TEST(test_window_labels_match_the_mac);
   RUN_TEST(test_panel_turns_off_without_messages);

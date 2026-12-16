@@ -39,6 +39,8 @@ import Testing
         #expect(json(DevicePayload.absent(source: "codex", clock: clock)) ==
             #"{"c":54000,"h":12,"s":"codex","v":1,"x":1}"#)
         #expect(json(DevicePayload.absent(source: "codex")) == #"{"s":"codex","v":1,"x":1}"#)
+        // Antigravity, the display's keyless source.
+        #expect(json(DevicePayload.absent(source: nil)) == #"{"v":1,"x":1}"#)
     }
 
     @Test func clockFieldsAreAddedWhenGiven() {
