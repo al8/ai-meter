@@ -52,7 +52,14 @@ void ui_set_system_status(const char* text, bool problem);
 // moment.
 void ui_flash(const char* text);
 
-// Shows screen `screen` (kSummaryScreen, or a source's index + 1): at once
-// when `direction` is 0, else sliding in from the right (+1, the next
-// screen) or the left (-1, the previous one).
-void ui_show_screen(int screen, int direction);
+// ui_show_screen's slides, named for the way the picture moves. Left and
+// right keep the +1/-1 of a step to the next or previous screen.
+constexpr int kSlideNone = 0;
+constexpr int kSlideLeft = +1;   // the new screen comes in from the right
+constexpr int kSlideRight = -1;  // ... from the left
+constexpr int kSlideUp = +2;     // ... from the bottom
+constexpr int kSlideDown = -2;   // ... from the top
+
+// Shows screen `screen` (one of the k...Screen numbers above): at once for
+// kSlideNone, else sliding as `slide` says.
+void ui_show_screen(int screen, int slide);

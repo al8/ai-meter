@@ -213,10 +213,12 @@ A limit that hasn't started has no marker.
 
 ### The desk display
 
-The display has three screens: a summary, then Antigravity, then Claude
-Code. Press + for the next screen and - for the previous one (they wrap
-around); the screen slides across, and the display remembers which one you
-left it on.
+The display has four screens—Summary, Mac System, Antigravity, Claude Code.
+Press + to cycle to the next screen and – to cycle to the previous one (both
+wrap around). Touchscreen swipes: left goes to the next screen, right to the
+previous; swipe up always opens Summary, swipe down always opens Mac System.
+The screen slides the way the finger moved (buttons slide it sideways), and
+the display remembers which one you left it on.
 
 The **summary** shows just the 5-hour limits, a card each for Gemini
 (Antigravity) and your Claude Code plan, with the source's icon on its card
@@ -268,9 +270,9 @@ and what the display shows about the link, are in
   the app quit) or stayed connected with nothing arriving — or 2 minutes
   after start-up if no message arrives. It comes back on as soon as a message
   arrives (a failed refresh counts, so errors still show). While it's off,
-  any button lights it for 30 seconds, showing the status; that press does
-  nothing else. Meanwhile the board keeps advertising and taking readings, so
-  it's up to date when it lights.
+  a button press or touch press lights it for 30 seconds and only wakes it;
+  it doesn't perform its normal action. Meanwhile the board keeps advertising
+  and taking readings, so it's up to date when it lights.
 - The picture turns to match how the display is held: upright, upside down
   or on either side. The motion sensor is read ten times a second, and the
   display turns once a clear tilt has held for 300 ms; lying flat, it keeps
@@ -371,6 +373,7 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | `firmware/src/display.cpp` | Starts the panel and links it to LVGL. |
 | `firmware/src/power.cpp` | The AXP2101 power chip: supply rails and the panel's reset. |
 | `firmware/src/buttons.cpp` | The three side buttons (GPIO 9, 18 and 10), debounced. |
+| `firmware/src/touch.cpp` | The CST9217 touch controller, polled for swipes. |
 | `firmware/src/imu.cpp` | The QMI8658 motion sensor's accelerometer. |
 | `firmware/src/orientation.cpp` | Which way up the display is, from the accelerometer. |
 | `firmware/src/idle.cpp` | When the panel turns off and wakes. |

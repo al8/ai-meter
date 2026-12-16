@@ -3,6 +3,7 @@
 Living design reference for the **480×480 Waveshare ESP32-C6-Touch-AMOLED-2.16** display (`firmware/src/ui.cpp`, `firmware/src/main.cpp`). Interactive browser playgrounds live in `docs/mockups/`:
 - `docs/mockups/summary-screen.html` — Summary screen (screen 0)
 - `docs/mockups/system-screen.html` — Mac System screen (screen 1)
+- `docs/mockups/touchscreen.html` — swipe navigation playground; screen designs and values are illustrative, not accurate firmware reproductions
 - `docs/mockups/menubar-popover.html` — macOS menu bar popover (Option C1, 4 consumption states, CPU & Memory bubbles)
 - `docs/mockups/menubar-label.html` — macOS menu bar label: options A–F for adding thermal & memory pressure beside the %; **B chosen** (icons only when raised)
 
@@ -16,7 +17,11 @@ Living design reference for the **480×480 Waveshare ESP32-C6-Touch-AMOLED-2.16*
 | `1` | `kSystemScreen` | **System** — Detailed Mac CPU, Thermal Pressure, Memory Pressure, RAM, Swap & Compressed |
 | `2+` | `kFirstSourceScreen` | **AI Source screens** — One per configured source (`kSources[]`: Gemini, Claude, …) |
 
-`-` and `+` buttons cycle through screens; the active screen index is persisted in NVS (`aimeter/view`).
+`-` and `+` buttons, as well as left/right swipes, cycle horizontally through
+screens; swipe up always opens Summary; swipe down always opens Mac System.
+Each change slides the way the finger moved: sideways for left/right (and
+the buttons), vertically for up/down, over 220 ms.
+The active screen index is persisted in NVS (`aimeter/view`).
 
 ---
 

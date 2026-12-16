@@ -866,7 +866,7 @@ void ui_flash(const char* text) {
   lv_timer_resume(flashTimer);
 }
 
-void ui_show_screen(int screen, int direction) {
+void ui_show_screen(int screen, int slide) {
   if (screen < 0 || screen >= ui_screen_count() || screen == shown) return;
   lv_obj_t* root = rootOf(screen);
   if (shown < 0) {
@@ -874,12 +874,16 @@ void ui_show_screen(int screen, int direction) {
     lv_obj_t* blank = lv_scr_act();
     lv_scr_load(root);
     if (blank) lv_obj_del(blank);
-  } else if (direction == 0) {
+  } else if (slide == kSlideNone) {
     lv_scr_load(root);
   } else {
-    // + brings the next screen in from the right, - the previous from the left.
-    lv_scr_load_anim(root, direction > 0 ? LV_SCR_LOAD_ANIM_MOVE_LEFT : LV_SCR_LOAD_ANIM_MOVE_RIGHT, kSlideMs, 0,
-                     false);
+    // LVGL's MOVE_* name the way both screens move: MOVE_TOP brings the new
+    // one up from the bottom.
+    lv_scr_load_anim_t anim = slide == kSlideUp     ? LV_SCR_LOAD_ANIM_MOVE_TOP
+                              : slide == kSlideDown ? LV_SCR_LOAD_ANIM_MOVE_BOTTOM
+                              : slide > 0           ? LV_SCR_LOAD_ANIM_MOVE_LEFT
+                                                    : LV_SCR_LOAD_ANIM_MOVE_RIGHT;
+    lv_scr_load_anim(root, anim, kSlideMs, 0, false);
   }
   shown = screen;
 }

@@ -21,6 +21,7 @@
 #include "sources.h"
 #include "system.h"
 #include "ui.h"
+#include "touch.h"
 
 namespace {
 
@@ -64,12 +65,24 @@ uint32_t lastTiltCheckMs = 0;
 aimeter::OrientationTracker orientation;
 aimeter::IdleTracker idle(0);  // the panel off a while after messages stop
 uint32_t lastStatusMs = 0;
+bool touchAvailable = false;
+uint32_t lastTouchPollMs = 0;
+uint32_t lastTouchFrameMs = 0;
+bool touchDown = false;
+bool touchWakeOnly = false;
+int startX = 0;
+int startY = 0;
+int lastX = 0;
+int lastY = 0;
 
 // Countdowns move by the minute; 30 s keeps them within half a minute.
 constexpr uint32_t kRedrawEveryMs = 30000;
 constexpr uint32_t kStatusEveryMs = 1000;
 // How often to read the accelerometer for the display's orientation.
 constexpr uint32_t kTiltCheckEveryMs = 100;
+constexpr uint32_t kTouchPollEveryMs = 20;
+constexpr uint32_t kTouchReleaseTimeoutMs = 120;
+constexpr int kSwipeDistance = 64;
 
 // The screen shown, kept on the board like the brightness. ("screen" was
 // the key before the summary came first and moved every number on by one.)
@@ -296,13 +309,79 @@ void updateClock(uint32_t now) {
   }
 }
 
-void stepScreen(int delta) {
-  shownScreen = aimeter::stepScreen(shownScreen, delta, ui_screen_count());
-  ui_show_screen(shownScreen, delta);
-  saveScreen(shownScreen);
-  Serial.printf("aimeter: showing %s\n", screenName(shownScreen));
+void showScreen(int screen, int slide) {
+  if (screen == shownScreen) return;
+  shownScreen = screen;
+  ui_show_screen(screen, slide);
+  saveScreen(screen);
+  Serial.printf("aimeter: showing %s\n", screenName(screen));
 }
 
+void stepScreen(int delta) {
+  showScreen(aimeter::stepScreen(shownScreen, delta, ui_screen_count()), delta);
+}
+
+void finishTouchGesture() {
+  if (!touchDown) return;
+  touchDown = false;
+  if (touchWakeOnly) {
+    touchWakeOnly = false;
+    return;
+  }
+  int dx = lastX - startX;
+  int dy = lastY - startY;
+  switch (orientation.current()) {
+    case aimeter::Orientation::Upright: break;
+    case aimeter::Orientation::UpsideDown:
+      dx = -dx;
+      dy = -dy;
+      break;
+    case aimeter::Orientation::ClockwiseTurn: {
+      const int screenDx = -dy;
+      dy = dx;
+      dx = screenDx;
+      break;
+    }
+    case aimeter::Orientation::CounterclockwiseTurn: {
+      const int screenDx = dy;
+      dy = -dx;
+      dx = screenDx;
+      break;
+    }
+  }
+
+  if (abs(dx) >= kSwipeDistance && abs(dx) * 4 > abs(dy) * 5) {
+    stepScreen(dx < 0 ? +1 : -1);
+  } else if (abs(dy) >= kSwipeDistance && abs(dy) * 4 > abs(dx) * 5) {
+    if (dy < 0) showScreen(kSummaryScreen, kSlideUp);
+    else showScreen(kSystemScreen, kSlideDown);
+  }
+}
+
+void pollTouch(uint32_t now) {
+  if (!touchAvailable || now - lastTouchPollMs < kTouchPollEveryMs) return;
+  lastTouchPollMs = now;
+  TouchPoint point{};
+  if (touch_read(point)) {
+    lastTouchFrameMs = now;
+    if (point.down) {
+      if (!touchDown) {
+        touchWakeOnly = idle.press(now);
+        touchDown = true;
+        startX = lastX = point.x;
+        startY = lastY = point.y;
+      } else {
+        lastX = point.x;
+        lastY = point.y;
+      }
+    } else {
+      finishTouchGesture();
+    }
+  } else if (touchDown && now - lastTouchFrameMs >= kTouchReleaseTimeoutMs) {
+    // Some controller revisions omit the lift frame; finish after a short quiet period.
+    finishTouchGesture();
+  }
+}
 }  // namespace
 
 void setup() {
@@ -316,6 +395,8 @@ void setup() {
   }
   brightness_begin();
   buttons_begin();
+  touchAvailable = touch_begin();
+  if (!touchAvailable) Serial.println("aimeter: touchscreen navigation unavailable");
   if (!imu_begin()) Serial.println("aimeter: motion sensor not found; the display stays upright");
   Serial.printf("aimeter: display ok, free heap %u, largest block %u\n",
                 ESP.getFreeHeap(), ESP.getMaxAllocHeap());
@@ -327,7 +408,7 @@ void setup() {
   ui_show_system(nullptr, systemState.history);
   updateStatuses(now);
   shownScreen = savedScreen();
-  ui_show_screen(shownScreen, 0);
+  ui_show_screen(shownScreen, kSlideNone);
   Serial.printf("aimeter: %d screens, showing %s, free heap %u\n", ui_screen_count(),
                 screenName(shownScreen), ESP.getFreeHeap());
 
@@ -348,6 +429,7 @@ void applyIdle(bool on) {
 void loop() {
   uint32_t now = millis();
   takeMessages(now);
+  pollTouch(now);
 
   Button pressed = buttons_poll(now);
   // A press while the panel is off only wakes it.
