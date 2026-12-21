@@ -1,0 +1,49 @@
+name: Release
+
+# A tag such as v0.2.0: runs the tests, builds the firmware, attaches it to a
+# GitHub release, and publishes the web installer (web/) to GitHub Pages.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check the tag matches the app's version
+        run: grep -A1 CFBundleShortVersionString mac/Resources/Info.plist | grep -qF "<string>${GITHUB_REF_NAME#v}</string>"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install platformio
+      - name: Build the firmware
+        working-directory: firmware
+        run: pio run -e waveshare-c6-amoled-216
+      - name: Build the web installer
+        run: web/build-site.sh "${GITHUB_REF_NAME#v}" _site
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd _site/firmware && sha256sum *.bin > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" _site/firmware/* --verify-tag --generate-notes
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: pages
+        uses: actions/deploy-pages@v4

@@ -26,11 +26,25 @@ public protocol UsageProvider: Sendable {
     /// provider says otherwise, for a source the display has no screen for.
     var showsOnDisplay: Bool { get }
 
+    /// Set for a source that stays off until the user turns it on.
+    var optIn: OptIn? { get }
+
     func fetchUsage() async throws(UsageError) -> UsageReport
+}
+
+/// What to say before the user turns on a source that starts off, and where
+/// their answer is kept.
+public struct OptIn: Sendable {
+    /// The preference holding the answer; missing means off.
+    public let settingKey: String
+    public let warnings: [String]
+    /// The company's terms, to read first.
+    public let terms: URL
 }
 
 extension UsageProvider {
     public var showsOnDisplay: Bool { true }
+    public var optIn: OptIn? { nil }
 }
 
 /// Why a provider couldn't read usage, in words for the panel and the

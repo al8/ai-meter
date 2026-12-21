@@ -5,6 +5,7 @@ Living design reference for the **480×480 Waveshare ESP32-C6-Touch-AMOLED-2.16*
 - `docs/mockups/system-screen.html` — Mac System screen (screen 1)
 - `docs/mockups/codex-screen.html` — Codex screen: paid (5-hour + Weekly) and Free (one 30-day card) states, white OpenAI Blossom, hidden when the Codex CLI is missing
 - `docs/mockups/pairing.html` — pairing: the code box, holding +, and the Mac panel's display line
+- `docs/mockups/first-run.html` — Claude Code usage off, the warning before turning it on, and setting up a display with the web installer
 - `docs/mockups/touchscreen.html` — swipe navigation playground; screen designs and values are illustrative, not accurate firmware reproductions
 - `docs/mockups/menubar-popover.html` — macOS menu bar popover (Option C1, 4 consumption states, Antigravity, Claude Code & Codex cards, CPU & Memory bubbles)
 - `docs/mockups/menubar-label.html` — macOS menu bar label: options A–F for adding thermal & memory pressure beside the %; **B chosen** (icons only when raised)
@@ -81,7 +82,7 @@ Two stacked full-width cards (`432 px` wide) under the header (`"System"` + cloc
 
 - **Bullet glyph (`•` vs `·`):** `lv_font_montserrat_16` only compiles `0x20-0x7F, 0xB0, 0x2022`. Always use **`•` (`U+2022`)**, never `·` (`U+00B7`) which renders as a missing-glyph rectangle on the AMOLED.
 - **Logos:** Real brand logos are compiled C bitmaps in `firmware/src/sources.h` (`kSources[i]->logo`, 48×44). Reuse and scale them with `lv_img_set_zoom` rather than drawing placeholder text/icons.
-- **Flash safety:** Always verify `esptool flash-id` before flashing — AiMeter is the **16 MB ESP32-C6 (QFN40)** (base MAC `d4:05:92:b9:16:9c`), whereas the 8 MB board is `esp32-cpu-monitor`.
+- **Flash safety:** Always verify `esptool flash-id` before flashing — it must say **ESP32-C6** with 16 MB of flash. Other Espressif boards show up under the same USB name.
 
 ---
 

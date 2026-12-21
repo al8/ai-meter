@@ -13,6 +13,11 @@ final class ProviderState: Identifiable {
     /// still show something (marked stale) through a brief outage.
     fileprivate(set) var report: UsageReport?
     fileprivate(set) var error: UsageError?
+    /// Off until turned on, for a source with an `optIn`. Its last reading
+    /// stays, unseen, for turning it on again.
+    fileprivate(set) var isOff: Bool
+    /// The panel shows what to know before turning it on.
+    var confirmingTurnOn = false
     fileprivate(set) var isRefreshing = false
     fileprivate(set) var lastAttempt: Date?
     /// Set when the source asked us to wait (rate limited).
@@ -33,6 +38,7 @@ final class ProviderState: Identifiable {
 
     init(_ provider: any UsageProvider) {
         self.provider = provider
+        isOff = provider.optIn.map { !UserDefaults.standard.bool(forKey: $0.settingKey) } ?? false
     }
 
     /// Whether a refresh now would respect the provider's minimum gap and
@@ -108,6 +114,7 @@ final class UsageStore {
     }
 
     func refresh(_ source: ProviderState) async {
+        guard !source.isOff else { return tellDisplay(source) }
         guard !source.isRefreshing, source.mayAsk(at: Date()) else { return }
         source.isRefreshing = true
         defer {
@@ -115,29 +122,50 @@ final class UsageStore {
             source.lastAttempt = Date()
             now = Date()
             updateTooltip()
+            tellDisplay(source)
         }
-        let deviceSource = source.provider.deviceSource
-        let display = source.provider.showsOnDisplay ? self.display : nil
-        let slot = "source:" + (deviceSource ?? "")
         do {
-            let fresh = try await source.provider.fetchUsage()
-            source.report = fresh
+            source.report = try await source.provider.fetchUsage()
             source.error = nil
             source.notBefore = nil
-            display?.send(DevicePayload.reading(Self.mainGroupFirst(fresh), at: Date(), clock: .at(Date()),
-                                                source: deviceSource), slot: slot)
         } catch {
+            // Turned off meanwhile: keep what there was.
+            guard !source.isOff else { return }
             source.error = error
             source.notBefore = error.retryAfter.map { Date().addingTimeInterval($0) }
-            // A missing tool hides the source's screen rather than showing
-            // an error there (docs/protocol.md).
-            if error.offersRetry {
-                display?.send(DevicePayload.absent(source: deviceSource, clock: .at(Date())), slot: slot)
-            } else {
-                display?.send(DevicePayload.failure(error.summary, clock: .at(Date()), source: deviceSource),
-                              slot: slot)
-            }
         }
+    }
+
+    /// Turns a source with an `optIn` on or off, and remembers it.
+    func setOn(_ on: Bool, _ source: ProviderState) async {
+        guard let optIn = source.provider.optIn else { return }
+        UserDefaults.standard.set(on, forKey: optIn.settingKey)
+        source.isOff = !on
+        source.confirmingTurnOn = false
+        updateTooltip()
+        // Its last reading, in case it's too soon to ask for a new one.
+        tellDisplay(source)
+        if on { await refresh(source) }
+    }
+
+    /// Sends the display what the source has now.
+    private func tellDisplay(_ source: ProviderState) {
+        guard source.provider.showsOnDisplay, let display else { return }
+        let deviceSource = source.provider.deviceSource
+        let clock = DeviceClock.at(Date())
+        let message: Data
+        if source.isOff || source.error?.offersRetry == true {
+            // Hides the source's screen rather than showing an error there
+            // (docs/protocol.md).
+            message = DevicePayload.absent(source: deviceSource, clock: clock)
+        } else if let error = source.error {
+            message = DevicePayload.failure(error.summary, clock: clock, source: deviceSource)
+        } else if let report = source.report {
+            message = DevicePayload.reading(Self.mainGroupFirst(report), at: Date(), clock: clock, source: deviceSource)
+        } else {
+            return
+        }
+        display.send(message, slot: "source:" + (deviceSource ?? ""))
     }
 
     /// The report with the menu bar's group first: the display shows the
@@ -161,7 +189,7 @@ final class UsageStore {
     /// The menu bar's number and tooltip: the 5-hour limit closest to being
     /// used up, as `MenuBarText` decides.
     func menuBarReading(at now: Date) -> MenuBarReading {
-        MenuBarText.reading(for: sources.map {
+        MenuBarText.reading(for: sources.filter { !$0.isOff }.map {
             MenuBarText.Source(name: $0.provider.displayName, report: $0.report, error: $0.error)
         }, at: now)
     }

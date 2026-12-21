@@ -9,6 +9,9 @@ import Foundation
 /// app. Then it asks Anthropic's usage endpoint with it. Read-only: the token
 /// is never refreshed (Claude Code owns it), stored, logged, or sent
 /// anywhere but api.anthropic.com.
+///
+/// Off until the user turns it on (`optIn`): Anthropic doesn't document this
+/// endpoint, and its terms restrict other apps' use of plan sign-ins.
 public struct ClaudeCodeProvider: UsageProvider {
     public let id = "claude"
     public let displayName = "Claude Code"
@@ -21,10 +24,32 @@ public struct ClaudeCodeProvider: UsageProvider {
     static let keychainService = "Claude Code-credentials"
     static let security = URL(fileURLWithPath: "/usr/bin/security")
 
-    public init() {}
+    public let optIn: OptIn? = OptIn(
+        settingKey: Self.enabledKey,
+        warnings: [
+            "AiMeter will read Claude Code's sign-in from your keychain, and use it to ask Anthropic for your limits. It isn't stored or sent anywhere else.",
+            "Anthropic doesn't document this, and its terms restrict other apps from using plan sign-ins. It could stop working, or affect your account.",
+        ],
+        terms: URL(string: "https://code.claude.com/docs/en/legal-and-compliance")!)
+
+    static let enabledKey = "claudeUsageEnabled"
+    private let isOn: @Sendable () -> Bool
+    private let keychainTool: URL
+
+    public init() {
+        self.init(isOn: { UserDefaults.standard.bool(forKey: Self.enabledKey) })
+    }
+
+    init(isOn: @escaping @Sendable () -> Bool, keychainTool: URL = Self.security) {
+        self.isOn = isOn
+        self.keychainTool = keychainTool
+    }
 
     public func fetchUsage() async throws(UsageError) -> UsageReport {
+        guard isOn() else { throw Self.turnedOff }
         let credentials = try await readCredentials()
+        // Turned off while the keychain's question was open.
+        guard isOn() else { throw Self.turnedOff }
         if credentials.isExpired(at: Date()) {
             throw UsageError(
                 summary: "Claude Code sign-in expired",
@@ -34,10 +59,12 @@ public struct ClaudeCodeProvider: UsageProvider {
         return try await fetch(with: credentials)
     }
 
+    static let turnedOff = UsageError(summary: "Claude Code usage is off")
+
     private func readCredentials() async throws(UsageError) -> ClaudeCodeUsageParser.Credentials {
         // Long enough to answer the Keychain's permission prompt.
         let outcome = await ProcessRunner.run(
-            Self.security, arguments: ["find-generic-password", "-s", Self.keychainService, "-w"], timeout: 60)
+            keychainTool, arguments: ["find-generic-password", "-s", Self.keychainService, "-w"], timeout: 60)
         if case .exited(0, let stdout, _) = outcome {
             if let credentials = ClaudeCodeUsageParser.credentials(from: stdout) { return credentials }
             throw UsageError(summary: "Couldn't read Claude Code's sign-in",

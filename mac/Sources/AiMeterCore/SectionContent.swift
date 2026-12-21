@@ -4,6 +4,8 @@ import Foundation
 /// and its latest error. The panel's `ProviderSection` draws one of these;
 /// deciding which lives here so it can be tested.
 public enum SectionContent: Sendable, Equatable {
+    /// The user hasn't turned this source on, or has turned it off.
+    case off
     /// No reading and no error yet: the first read is under way.
     case loading
     /// The meters. `staleBecause` is set when the latest refresh failed and
@@ -15,8 +17,10 @@ public enum SectionContent: Sendable, Equatable {
     /// The read failed and there's no earlier reading to show.
     case error(UsageError)
 
-    public init(report: UsageReport?, error: UsageError?) {
-        if let report {
+    public init(report: UsageReport?, error: UsageError?, isOff: Bool = false) {
+        if isOff {
+            self = .off
+        } else if let report {
             // An earlier reading beats any error, even one that offers
             // Retry: the numbers are still worth seeing.
             self = .meters(report, staleBecause: error)

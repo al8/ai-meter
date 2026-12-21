@@ -9,7 +9,17 @@ struct DisplayStatus: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            line
+            HStack {
+                line
+                // Only while there's no paired display to wait for.
+                if link.state == .searching {
+                    Spacer(minLength: 4)
+                    Button("Set up a display…") { NSWorkspace.shared.open(Self.setupPage) }
+                        .controlSize(.small)
+                        .fixedSize()
+                        .help("Opens a web page that installs AiMeter on a new display")
+                }
+            }
             if case .choosing(let displays) = link.state {
                 ForEach(displays) { display in
                     HStack {
@@ -38,6 +48,8 @@ struct DisplayStatus: View {
         default: false
         }
     }
+
+    private static let setupPage = URL(string: "https://al8.github.io/ai-meter/")!
 
     private var line: some View {
         Label {

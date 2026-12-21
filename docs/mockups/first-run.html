@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AiMeter — First run mockup</title>
+<style>
+  :root { color-scheme: dark; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:#101114; color:#f5f5f7 }
+  * { box-sizing:border-box }
+  body { margin:0; padding:28px 18px; display:grid; justify-items:center; gap:18px }
+  h1 { font-size:20px; margin:0 } h2 { font-size:13px; margin:0 0 8px; color:#a7a7ae }
+  p { margin:0; color:#a7a7ae; text-align:center; max-width:640px }
+  button { font:inherit; color:#f5f5f7; background:#24262c; border:1px solid #41434a; border-radius:9px; padding:7px 12px; cursor:pointer }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; justify-content:center } .controls button.on { background:#0a84ff; border-color:#0a84ff }
+  .stage { display:flex; flex-wrap:wrap; gap:32px; justify-content:center; align-items:flex-start }
+  /* The Mac's panel, 340 pt wide. */
+  .pop { width:340px; background:#262629; border:1px solid #ffffff24; border-radius:14px; padding:14px; font-size:12px; line-height:1.4; display:grid; gap:10px }
+  .pop button { font-size:12px; padding:3px 10px; border:0; border-radius:6px; background:#ffffff1f }
+  .pop button.main { background:#0a84ff } .pop button.link { background:none; padding:0; color:#a1a1a8; font-size:11px }
+  .card { background:#ffffff11; border:1px solid #ffffff12; border-radius:10px; padding:10px }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:8px }
+  .name { font-size:13px; font-weight:600 } .muted { color:#a1a1a8 } .gap { margin-top:7px }
+  .bars { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:8px }
+  .bar { height:8px; border-radius:8px; background:#ffffff29; margin:4px 0 } .bar i { display:block; height:100%; border-radius:8px }
+  .same { color:#a1a1a8; text-align:center; padding:14px 0 }
+  .warn b { color:#f5f5f7 } .warn b::before { content:"⚠ "; color:#ff9f0a } .warn ul { margin:6px 0 10px; padding-left:16px; color:#c7c7cc }
+  .foot { border-top:1px solid #ffffff1a; padding-top:9px }
+  .web { width:440px; background:#17181c; border:1px solid #34353b; border-radius:12px; overflow:hidden; font-size:14px }
+  .url { background:#24262c; padding:7px 14px; font-size:12px; color:#a7a7ae } .page { padding:18px 20px } .page h3 { margin:0 0 8px; font-size:18px }
+  .page ol { margin:8px 0 14px; padding-left:20px } .page li { margin:5px 0 } .page .main { background:#0a84ff; border:0 } .page .main:disabled { opacity:.4; cursor:default }
+  .page label { display:block; margin-bottom:12px } .hidden { display:none }
+  .note { max-width:820px; color:#a7a7ae; font-size:13px; border:1px solid #2c2d33; border-radius:10px; padding:10px 14px } .note ul { margin:0; padding-left:18px } .note b { color:#f5f5f7 }
+</style>
+</head>
+<body>
+  <h1>First run: Claude Code usage, and setting up a display</h1>
+  <p>Pick a state, or click the buttons in the panel.</p>
+  <div class="controls" id="states"></div>
+  <div class="stage">
+    <div><h2>Mac panel</h2><div class="pop">
+      <div class="card same">Antigravity: unchanged</div>
+      <div class="card" id="claude"></div>
+      <div class="card same">Codex, CPU and Memory: unchanged</div>
+      <div id="display"></div>
+      <div class="row foot muted"><span>☐ Start at login</span><button>Quit</button></div>
+    </div></div>
+    <div id="web" class="hidden"><h2>Web page (Chrome or Edge)</h2><div class="web">
+      <div class="url">al8.github.io/ai-meter</div>
+      <div class="page"><h3>Set up an AiMeter display</h3>
+        For the <b>Waveshare ESP32-C6-Touch-AMOLED-2.16</b>, and no other board.
+        <ol><li>Plug the board into this computer with a USB data cable.</li><li>Click Install, and pick "USB JTAG/serial debug unit".</li><li>When it restarts, open AiMeter on your Mac and type the code the display shows.</li></ol>
+        <label><input type="checkbox" id="sure"> This is that board. Installing replaces its factory demo (<u>how to back it up first</u>).</label>
+        <button class="main" id="install" disabled>Install AiMeter</button>
+      </div></div></div>
+  </div>
+  <div class="note"><ul>
+    <li><b>Claude Code usage starts off.</b> Until it's turned on, AiMeter doesn't look in the keychain or contact Anthropic, the menu bar number leaves Claude out, and the display has no Claude screen.</li>
+    <li><b>Turn on…</b> opens the warning inside the card. Nothing happens until the second click. <b>Turn off</b> takes effect at once.</li>
+    <li><b>Set up a display…</b> shows only while the Mac isn't paired with a display. It opens the web page.</li>
+    <li><b>The web page</b> can tell an ESP32-C6 from other chips, but not one C6 board from another, so it asks. Updating a display from it keeps the pairing.</li>
+  </ul></div>
+<script>
+const $ = id => document.getElementById(id);
+const S = { off:'Claude off (new)', warn:'Turning it on', on:'Claude on', setup:'Set up a display' };
+const bar = (n, p, c, d) => `<div><div class="row"><span class="muted">${n}</span><b>${p}%</b></div><div class="bar"><i style="width:${p}%;background:${c}"></i></div><span class="muted">${d}</span></div>`;
+const C = {
+  off: `<div class="name">Claude Code</div><div class="row gap"><span class="muted">Usage is off.</span><button data-go="warn">Turn on…</button></div>`,
+  warn: `<div class="name">Claude Code</div><div class="warn gap"><b>Before you turn this on</b><ul>
+    <li>AiMeter will read Claude Code's sign-in from your keychain, and use it to ask Anthropic for your limits. It isn't stored or sent anywhere else.</li>
+    <li>Anthropic doesn't document this, and its terms restrict other apps from using plan sign-ins. It could stop working, or affect your account.</li></ul>
+    <div class="row"><button class="link" data-open>Read Anthropic's terms</button><span><button data-go="off">Cancel</button> <button class="main" data-go="on">Turn on</button></span></div></div>`,
+  on: `<div class="row"><span class="name">Claude Code</span><span class="muted">1m ago · <button class="link" data-go="off">Turn off</button></span></div><div class="bars">${bar('5-hour', 68, '#0a84ff', '3h 00m')}${bar('Weekly', 74, '#30d158', '4d 2h')}</div>`,
+};
+function go(s) {
+  $('states').innerHTML = Object.keys(S).map(k => `<button data-go="${k}" class="${k === s ? 'on' : ''}">${S[k]}</button>`).join('');
+  $('claude').innerHTML = C[s] || C.off;
+  $('web').classList.toggle('hidden', s !== 'setup');
+  $('display').innerHTML = s === 'on' ? '<span class="muted">Display: AiMeter 169C connected</span>'
+    : '<div class="row"><span class="muted">Display: looking for an AiMeter display…</span><button data-go="setup">Set up a display…</button></div>';
+}
+document.body.onclick = e => e.target.dataset && e.target.dataset.go && go(e.target.dataset.go);
+$('sure').onchange = e => $('install').disabled = !e.target.checked;
+go('off');
+</script>
+</body>
+</html>

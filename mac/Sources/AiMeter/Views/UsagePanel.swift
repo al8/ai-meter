@@ -51,9 +51,11 @@ struct UsagePanel: View {
 
     private func content(now: Date) -> some View {
         ForEach(store.sources) { source in
-            ProviderSection(source: source, now: now) {
+            ProviderSection(source: source, now: now, retry: {
                 Task { await store.refresh(source) }
-            }
+            }, setOn: { on in
+                Task { await store.setOn(on, source) }
+            })
         }
     }
 }
@@ -66,11 +68,13 @@ struct ProviderSection: View {
     let now: Date
     /// Reads this provider again, for the Retry button.
     var retry: () -> Void = {}
+    /// Turns a source that starts off on, or off again.
+    var setOn: (Bool) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             headerRow
-            switch SectionContent(report: source.report, error: source.error) {
+            switch SectionContent(report: source.report, error: source.error, isOff: source.isOff) {
             case .meters(let report, let stale):
                 if let stale {
                     Banner(text: "Couldn't refresh: \(stale.summary)", systemImage: "exclamationmark.triangle.fill")
@@ -85,6 +89,10 @@ struct ProviderSection: View {
                 RetryView(text: text, isRefreshing: source.isRefreshing, retry: retry)
             case .error(let error):
                 ErrorView(error: error)
+            case .off:
+                if let optIn = source.provider.optIn {
+                    TurnOnView(optIn: optIn, source: source) { setOn(true) }
+                }
             case .loading:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -134,11 +142,16 @@ struct ProviderSection: View {
                     }
             }
             Spacer()
-            if let fetched = source.report?.fetchedAt {
+            if !source.isOff, let fetched = source.report?.fetchedAt {
                 Text(Format.age(now.timeIntervalSince(fetched)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+            }
+            if !source.isOff, source.provider.optIn != nil {
+                Button("Turn off") { setOn(false) }
+                    .buttonStyle(.link)
+                    .font(.caption)
             }
         }
     }

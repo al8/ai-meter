@@ -40,6 +40,10 @@ import Testing
         #expect(SectionContent(report: nil, error: bare) == .retry("Codex CLI not found"))
     }
 
+    @Test func offHidesEvenAnEarlierReading() {
+        #expect(SectionContent(report: report, error: failure, isOff: true) == .off)
+    }
+
     @Test func anEarlierReadingBeatsRetry() {
         // Uninstalling the CLI after a good read keeps the numbers, marked stale.
         #expect(SectionContent(report: report, error: missing) == .meters(report, staleBecause: missing))

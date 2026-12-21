@@ -1,0 +1,55 @@
+name: CI
+
+# Pushes to main, and PRs; a push to a PR's branch runs once, through pull_request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # release.yml runs these before it publishes.
+  workflow_call:
+
+# A new push to the same branch or PR cancels the run it replaces.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: Mac app tests
+    # Pinned rather than macos-latest so a runner image change doesn't
+    # move the Swift version under us. Needs Swift 6 (Package.swift).
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: mac
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift --version
+      - name: Test
+        run: ./scripts/test.sh
+      - name: Build the app target
+        run: swift build -c release --product AiMeter
+
+  firmware:
+    name: Firmware tests and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: firmware
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Cache PlatformIO packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Native tests
+        run: pio test -e native
+      - name: Build for the board
+        run: pio run -e waveshare-c6-amoled-216

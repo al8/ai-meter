@@ -65,4 +65,30 @@ import Testing
         #expect(!later.isExpired(at: now))
         #expect(!unknown.isExpired(at: now))
     }
+
+    /// Stands in for `security`: leaves a file behind when it's run, and
+    /// says there's no such keychain item.
+    private func keychainTool() throws -> (tool: URL, ranMarker: URL) {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let tool = dir.appending(path: "security"), marker = dir.appending(path: "ran")
+        try Data("#!/bin/sh\ntouch '\(marker.path)'\nexit 44\n".utf8).write(to: tool)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
+        return (tool, marker)
+    }
+
+    @Test func readsTheKeychainOnlyWhenTurnedOn() async throws {
+        let (tool, marker) = try keychainTool()
+        defer { try? FileManager.default.removeItem(at: tool.deletingLastPathComponent()) }
+
+        await #expect(throws: ClaudeCodeProvider.turnedOff) {
+            try await ClaudeCodeProvider(isOn: { false }, keychainTool: tool).fetchUsage()
+        }
+        #expect(!FileManager.default.fileExists(atPath: marker.path))
+
+        await #expect(throws: ClaudeCodeProvider.keychainError(status: 44)) {
+            try await ClaudeCodeProvider(isOn: { true }, keychainTool: tool).fetchUsage()
+        }
+        #expect(FileManager.default.fileExists(atPath: marker.path))
+    }
 }

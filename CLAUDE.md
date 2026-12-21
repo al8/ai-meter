@@ -5,8 +5,10 @@ limits, and your Claude Code plan's), and firmware for a Waveshare
 ESP32-C6-Touch-AMOLED-2.16 desk display that shows them, fed over Bluetooth
 LE. Renamed from AgyMeter on 2026-12-10.
 
-The README is the full description: what it shows, where the numbers come
-from, the file table, and how to add a source. `docs/protocol.md` is the
+The README is for people installing it. `docs/how-it-works.md` is the full
+description: what it shows and where the numbers come from.
+`docs/development.md` has building, releasing, the file table, and how to add
+a source. `docs/protocol.md` is the
 Bluetooth message format; `docs/ui-design.md` (with interactive HTML
 playgrounds in `docs/mockups/`) is the desk display UI design spec. Read the
 part you're changing before changing it.
@@ -16,8 +18,8 @@ part you're changing before changing it.
 - `mac/`: SwiftPM package. `AiMeterCore` (model, pace math, providers,
   `DevicePayload`; no UI), `AiMeterBLE` (`DisplayLink`), `AiMeter` (the app).
 - `firmware/`: PlatformIO, Arduino on ESP-IDF, LVGL 8.4, NimBLE-Arduino.
-- `docs/protocol.md`, `docs/ui-design.md`, and `docs/mockups/`; one
-  `README.md` at the root for everything. Don't add per-folder READMEs.
+- `web/`: the display's web installer, published by `release.yml`.
+- `docs/`, and one `README.md` at the root. Don't add per-folder READMEs.
 
 ## Commands
 
@@ -29,13 +31,14 @@ Mac (run from `mac/`):
 build/AiMeter.app/Contents/MacOS/AiMeter --snapshot out.png   # renders the panel with live data
 ```
 
-Firmware (run from `firmware/`; `pio` isn't on PATH):
+Firmware (run from `firmware/`; if `pio` isn't on PATH, it's in
+`~/.platformio/penv/bin/`):
 
 ```sh
-~/.platformio/penv/bin/pio test -e native                       # pure-logic tests on this Mac
-~/.platformio/penv/bin/pio run -e waveshare-c6-amoled-216       # always pass -e
-~/.platformio/penv/bin/esptool --port /dev/cu.usbmodem20301 flash-id   # before every flash
-~/.platformio/penv/bin/pio run -e waveshare-c6-amoled-216 -t upload --upload-port /dev/cu.usbmodem20301
+pio test -e native                              # pure-logic tests on this Mac
+pio run -e waveshare-c6-amoled-216              # always pass -e
+esptool --port <port> flash-id                  # before every flash
+pio run -e waveshare-c6-amoled-216 -t upload --upload-port <port>
 ```
 
 ## Rules
@@ -48,10 +51,8 @@ Firmware (run from `firmware/`; `pio` isn't on PATH):
   licence. Use facts from it, never its code.
 - Claude Code's OAuth token: read only, through `/usr/bin/security`. Never
   refresh, store or log it; send it only to api.anthropic.com. Don't print
-  it into the conversation either.
-- Record anything learned about the board in
-  `~/Repos/waveshare-memory/ESP32-C6-Touch-AMOLED-2.16.md`, marked verified
-  or from docs, with the source.
+  it into the conversation either. Nothing reads it until the user turns
+  Claude Code usage on (`ClaudeCodeProvider.optIn`).
 - Keep the Mac and the display in step:
   - The pace, tint and formatting rules exist twice: `AiMeterCore`
     (`Usage.swift`, `Format.swift`) and `firmware/src/reading.cpp`.
@@ -60,8 +61,8 @@ Firmware (run from `firmware/`; `pio` isn't on PATH):
   - The protocol example is tested on both sides; the Mac's
     `DevicePayloadTests` and the firmware's `test_main.cpp` must agree.
   - A protocol change also goes in `docs/protocol.md`.
-- When behaviour changes, update the README (and `docs/protocol.md`) in
-  the same change.
+- When behaviour changes, update `docs/how-it-works.md` (and the README and
+  `docs/protocol.md`, where they mention it) in the same change.
 - For UI changes, update and confirm the interactive HTML mockup in
   `docs/mockups/` with the user before implementing in SwiftUI or LVGL.
 - `AgyCLI`, `AgyError` and `AGY_PATH` keep their names: they're about

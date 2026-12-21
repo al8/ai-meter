@@ -54,3 +54,46 @@ struct RetryView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+/// Shown in place of the meters for a source that's off: a button to turn it
+/// on, and first what to know about it (docs/mockups/first-run.html).
+struct TurnOnView: View {
+    let optIn: OptIn
+    let source: ProviderState
+    let turnOn: () -> Void
+
+    var body: some View {
+        if source.confirmingTurnOn {
+            VStack(alignment: .leading, spacing: 6) {
+                // Only the icon is orange: small orange text is hard to read
+                // on the panel's translucent grey.
+                Label {
+                    Text("Before you turn this on").fontWeight(.semibold)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                }
+                ForEach(optIn.warnings, id: \.self) { warning in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("•")
+                        Text(warning).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                HStack {
+                    Link("Read \(source.provider.displayName)'s terms", destination: optIn.terms)
+                    Spacer()
+                    Button("Cancel") { source.confirmingTurnOn = false }
+                    Button("Turn on", action: turnOn).buttonStyle(.borderedProminent)
+                }
+                .controlSize(.small)
+                .padding(.top, 2)
+            }
+            .font(.caption)
+        } else {
+            HStack {
+                Text("Usage is off.").font(.callout).foregroundStyle(.secondary)
+                Spacer()
+                Button("Turn on…") { source.confirmingTurnOn = true }.controlSize(.small)
+            }
+        }
+    }
+}
