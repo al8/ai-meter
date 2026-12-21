@@ -252,11 +252,12 @@ Card makeSummaryAiCard(lv_obj_t* screen, int y, const lv_img_dsc_t* logo, lv_col
   return c;
 }
 
-lv_color_t barColor(const Card& c, const aimeter::Bucket& b, aimeter::Pace p) {
+// `normal` is the colour when nothing needs attention.
+lv_color_t barColor(lv_color_t normal, const aimeter::Bucket& b, aimeter::Pace p) {
   switch (aimeter::tint(b, p)) {
     case aimeter::Tint::Red: return kRed;
     case aimeter::Tint::Amber: return kAmber;
-    default: return c.color;
+    default: return normal;
   }
 }
 
@@ -294,14 +295,15 @@ void showCard(Card& c, const aimeter::Bucket* b) {
   aimeter::formatPercent(b->remaining, pct, sizeof pct);
   lv_label_set_text(c.percent, pct);
 
-  lv_color_t color = barColor(c, *b, p);
+  lv_color_t color = barColor(c.color, *b, p);
   lv_bar_set_value(c.bar, static_cast<int32_t>(b->remaining * 1000), LV_ANIM_OFF);
   lv_obj_set_style_bg_color(c.bar, color, LV_PART_INDICATOR);
   lv_obj_set_style_shadow_color(c.bar, color, LV_PART_INDICATOR);
 
-  // Where the bar would be if quota went exactly as fast as time.
+  // Where the bar would be if quota went exactly as fast as time. Hidden when
+  // used up: with no bar to compare, it only confuses.
   float elapsed = aimeter::elapsedFraction(*b);
-  if (elapsed < 0) {
+  if (elapsed < 0 || p == aimeter::Pace::Exhausted) {
     lv_obj_add_flag(c.paceMark, LV_OBJ_FLAG_HIDDEN);
   } else {
     lv_obj_clear_flag(c.paceMark, LV_OBJ_FLAG_HIDDEN);
@@ -371,23 +373,23 @@ Screen makeScreen(const SourceInfo& source) {
 
 constexpr uint32_t kSummaryAiStaleMs = 5u * 60u * 1000u;
 
-// `fiveHour` is the card's limit; `windowName`, when set, names it before
-// the detail ("30-day • 24d 2h"), for a source with no 5-hour limit.
-void showSummaryCard(Card& c, const aimeter::Bucket* fiveHour, const aimeter::Bucket* weekly, bool stale,
-                     const char* windowName = nullptr) {
-  showCard(c, fiveHour);
+// `limit` is the card's limit: the 5-hour one, or the only one of a source
+// without it. `weekly` shows only when it's ahead of pace or used up, in the
+// colour of its bar on the source's screen.
+void showSummaryCard(Card& c, const aimeter::Bucket* limit, const aimeter::Bucket* weekly, bool stale) {
+  showCard(c, limit);
   lv_obj_set_style_opa(c.box, stale ? LV_OPA_40 : LV_OPA_COVER, 0);
-  if (!fiveHour || !fiveHour->present) return;
+  if (!limit || !limit->present) return;
   // Re-centre the compact 22 px pace marker on the 14 px bar.
   if (!lv_obj_has_flag(c.paceMark, LV_OBJ_FLAG_HIDDEN)) {
     lv_obj_set_y(c.paceMark, -4);
   }
   // Compact 20 pt inline detail next to the percentage.
-  aimeter::Pace p = aimeter::pace(*fiveHour);
+  aimeter::Pace p = aimeter::pace(*limit);
   char dur[16] = "";
-  if (fiveHour->resetMinutes >= 0) aimeter::formatDuration(fiveHour->resetMinutes, dur, sizeof dur);
-  bool showWk = weekly && weekly->present &&
-                (weekly->remaining < 0.25f || weekly->remaining < fiveHour->remaining);
+  if (limit->resetMinutes >= 0) aimeter::formatDuration(limit->resetMinutes, dur, sizeof dur);
+  aimeter::Pace wkPace = weekly && weekly->present ? aimeter::pace(*weekly) : aimeter::Pace::Unknown;
+  bool showWk = wkPace == aimeter::Pace::Ahead || wkPace == aimeter::Pace::Exhausted;
   char sub[64] = "";
   switch (p) {
     case aimeter::Pace::NotStarted:
@@ -410,14 +412,10 @@ void showSummaryCard(Card& c, const aimeter::Bucket* fiveHour, const aimeter::Bu
   if (showWk) {
     char wkPct[8], combined[80];
     aimeter::formatPercent(weekly->remaining, wkPct, sizeof wkPct);
-    if (sub[0]) snprintf(combined, sizeof combined, "#FF9F0A Week %s# • %s", wkPct, sub);
-    else snprintf(combined, sizeof combined, "#FF9F0A Week %s#", wkPct);
+    unsigned rgb = lv_color_to32(barColor(kGreen, *weekly, wkPace)) & 0xFFFFFF;
+    if (sub[0]) snprintf(combined, sizeof combined, "#%06X Week %s# • %s", rgb, wkPct, sub);
+    else snprintf(combined, sizeof combined, "#%06X Week %s#", rgb, wkPct);
     lv_label_set_text(c.resets, combined);
-  } else if (windowName) {
-    char named[80];
-    if (sub[0]) snprintf(named, sizeof named, "%s • %s", windowName, sub);
-    else snprintf(named, sizeof named, "%s", windowName);
-    lv_label_set_text(c.resets, named);
   } else {
     lv_label_set_text(c.resets, sub);
   }
@@ -749,11 +747,7 @@ void ui_show(int source, const aimeter::Reading& reading, uint32_t nowMs) {
     setCardWindow(s.fiveHour, other.windowMinutes);
     showCard(s.fiveHour, &other);
     lv_obj_add_flag(s.weekly.box, LV_OBJ_FLAG_HIDDEN);
-    if (onSummary) {
-      char name[16];
-      aimeter::formatWindow(other.windowMinutes, name, sizeof name);
-      showSummaryCard(*onSummary, &other, nullptr, elapsed > kSummaryAiStaleMs, name);
-    }
+    if (onSummary) showSummaryCard(*onSummary, &other, nullptr, elapsed > kSummaryAiStaleMs);
     return;
   }
   showTwoCards(s);

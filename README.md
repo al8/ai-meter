@@ -282,7 +282,7 @@ The bar's colour:
 | Amber | Under 50% left, or ahead of pace |
 | Red | Under 20% left, or used up |
 
-A limit that hasn't started has no marker.
+A limit that hasn't started, or is used up, has no marker.
 
 ### The desk display
 
@@ -301,8 +301,10 @@ the display remembers which one you left it on.
 
 The **summary** shows just the 5-hour limits, a card each for Gemini
 (Antigravity) and your Claude Code plan, and Codex while its CLI is
-installed (its 30-day limit on the Free plan, marked "30-day"), with the
-source's icon on its card. With Codex there, the cards and the CPU and
+installed (its 30-day limit on the Free plan), with the
+source's icon on its card. When a source's weekly limit is ahead of pace or
+used up, its card also says how much of the week is left ("Week 41%"), in the
+colour of the weekly bar on that source's screen. With Codex there, the cards and the CPU and
 Memory cards below them are a little shorter, to fit. The CPU card shows
 the thermal state as its big word and the CPU % at its top right, like the
 Memory card. Its status line is the link's state, or the first

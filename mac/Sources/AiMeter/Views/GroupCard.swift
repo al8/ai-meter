@@ -55,7 +55,8 @@ struct BucketColumn: View {
             QuotaBar(
                 remaining: bucket.remaining,
                 // Where the fill would sit if quota went exactly as fast as time.
-                paceMark: bucket.elapsedFraction(at: now).map { 1 - $0 },
+                // Hidden when used up: with no fill to compare, it only confuses.
+                paceMark: pace == .exhausted ? nil : bucket.elapsedFraction(at: now).map { 1 - $0 },
                 tint: tint
             )
             .help(barHelp)

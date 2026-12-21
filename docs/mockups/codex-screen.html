@@ -86,7 +86,7 @@ function paint(card, b){
   if(b.r<0.2 || pace==='used') color = red; else if(b.r<0.5 || pace==='ahead') color = amber;
   q('.fill').style.width = (b.r*100)+'%'; q('.fill').style.background = color; q('.fill').style.boxShadow = `0 0 22px ${color}99`;
   const m = q('.mark');
-  if(elapsed===null){ m.style.display='none'; } else { m.style.display='block'; m.style.left = Math.min(Math.max((1-elapsed)*384-1,0),381)+'px'; }
+  if(elapsed===null || pace==='used'){ m.style.display='none'; } else { m.style.display='block'; m.style.left = Math.min(Math.max((1-elapsed)*384-1,0),381)+'px'; }
   const when = b.t>=0 ? dur(b.t) : '';
   q('.resets').textContent = pace==='not' ? 'Not started' : pace==='used' ? (when?'Used up  •  resets in '+when:'Used up') : pace==='ahead' ? (when?'Ahead of pace  •  resets in '+when:'Ahead of pace') : pace==='on' ? 'Resets in '+when : '';
 }
