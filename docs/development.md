@@ -133,8 +133,9 @@ off until they turn it on.
 | `firmware/src/main.cpp` | Takes messages, redraws, switches screens, and keeps the clock and the status lines current. |
 | `firmware/test/` | Tests for the parser, reading rules, brightness, orientation, screen switching, button holds and the panel's idle rule, run on this computer. |
 | `firmware/lib/esp_lcd_sh8601/` | Espressif's panel driver (Apache-2.0), copied from Waveshare's examples. |
+| `case/` | The display's case, as a Bambu Studio 3MF project (see the README). |
 | `web/` | The [web installer](https://al8.github.io/ai-meter/) for the display: its page, and `build-site.sh`, which adds [ESP Web Tools](https://github.com/esphome/esp-web-tools) and the built firmware. |
-| `docs/` | `how-it-works.md`, this page, `protocol.md` (the Bluetooth message format), `ui-design.md` and its interactive `mockups/`. |
+| `docs/` | `how-it-works.md`, this page, `images/` (the README's pictures), `protocol.md` (the Bluetooth message format), `ui-design.md` and its interactive `mockups/`. |
 | `.github/workflows/` | `ci.yml` runs the tests and builds both parts on pushes to main and on pull requests; `release.yml` publishes a release. |
 
 ## Notes for building with only the Command Line Tools

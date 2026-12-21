@@ -4,6 +4,8 @@ See how much of your AI usage limits is left, in the macOS menu bar and on a
 small desk display. It covers Google Antigravity, Claude Code and OpenAI
 Codex.
 
+![The desk display in its case in front of a MacBook, showing three AI limits and the Mac's CPU and memory, with the AiMeter panel open on screen](docs/images/desk.jpg)
+
 - **Menu bar:** what's left of the 5-hour limit closest to being used up,
   such as `41%`. Hover over it to see which one, and why.
 - **Panel:** click the number for every limit, when it resets, and whether
@@ -12,8 +14,10 @@ Codex.
 - **Desk display (optional):** a Waveshare ESP32-C6-Touch-AMOLED-2.16 that
   shows the same, over encrypted Bluetooth.
 
+<img src="docs/images/panel.png" width="336" alt="The AiMeter panel: Antigravity, Claude Code and Codex limits with reset times, CPU and memory bubbles, and the display's connection">
+
 AiMeter is a personal project. It isn't affiliated with or endorsed by Google,
-Anthropic, OpenAI or Waveshare. Their names and logos belong to them.
+Anthropic, OpenAI, Waveshare, SolidCraft or Bambu Lab. Their names and logos belong to them.
 
 ## What you need
 
@@ -63,6 +67,15 @@ same but won't work.
 After that the display needs only power. Press + and − or swipe to change
 screens, and PWR to change the brightness.
 [How it works](docs/how-it-works.md#the-desk-display) has the rest.
+
+### A case to print
+
+[case/ai-meter-case.3mf](case/ai-meter-case.3mf) is the green case in the
+photo: a body and a cover. It was designed in
+SolidCraft, driven by Google Antigravity through
+SolidCraft's Assistant, which can use Antigravity as its agent. It was printed
+on a Bambu Lab P2S with the file's default settings: 0.20 mm Standard, generic
+PLA, 0.4 mm nozzle, textured PEI plate. Other printers need it re-sliced.
 
 ## Pairing the display
 
