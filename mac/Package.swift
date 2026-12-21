@@ -16,7 +16,7 @@ let package = Package(
         .target(name: "AiMeterCore"),
         // The Bluetooth LE link to the display (docs/protocol.md). Sends
         // bytes; AiMeterCore's DevicePayload makes them.
-        .target(name: "AiMeterBLE"),
+        .target(name: "AiMeterBLE", dependencies: ["AiMeterCore"]),
         .executableTarget(name: "AiMeter", dependencies: ["AiMeterCore", "AiMeterBLE"]),
         .testTarget(
             name: "AiMeterCoreTests",

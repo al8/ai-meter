@@ -335,14 +335,16 @@ and what the display shows about the link, are in
   out of range catches up on every screen.
 - The display counts the reset times down itself, so its countdowns stay
   right between readings.
-- The Mac app finds the display by its service, remembers it, and reconnects when the
-  link drops. There's no pairing: a reading isn't secret.
+- The Mac app finds the display by its service, pairs with it once (see
+  [Pairing the display](#pairing-the-display)), and reconnects by itself when
+  the link drops.
 - The display has three side buttons, labelled "BOOT/-", "PWR" and "+/KEY".
   PWR, in the middle, steps through four brightness levels, up to 80% of
   the panel's maximum, then "follows Mac", then back to the dimmest. A note
   on the screen says which for a moment. It starts on "follows Mac", and
   remembers the setting you choose. Holding PWR for several seconds powers
-  the board off. - and + switch screens.
+  the board off. - and + switch screens (+ when you let go of it); holding +
+  for 5 seconds pairs the display, forgetting any Mac it was paired with.
 - Following the Mac, the display's brightness tracks the Mac's built-in
   screen, auto-brightness included, fading to each new level over half a
   second. The Mac's level is a slider position, and the light grows
@@ -366,6 +368,58 @@ and what the display shows about the link, are in
   display turns once a clear tilt has held for 300 ms; lying flat, it keeps
   its last orientation. The panel itself does the rotating, so it costs no
   memory.
+
+### Pairing the display
+
+The display works with one Mac, which you pair it with once. After that the
+Bluetooth link is encrypted, and the two find each other by themselves.
+
+**The first time**
+
+1. Turn the display on. It says "Waiting for Mac • hold + to pair".
+2. Open AiMeter on the Mac, and allow Bluetooth if macOS asks. A box with a
+   6-digit code appears on the display. If it doesn't, hold + on the display
+   for 5 seconds.
+3. Type the code into the dialog macOS shows. The AiMeter panel then says
+   "Display: AiMeter 169C connected", with your display's own name.
+
+**With several displays nearby,** AiMeter connects to the only one that isn't
+paired yet. If there are more, either hold + for 5 seconds on the one you
+want, or open the panel and click Connect beside its name. The name is also
+in the box with the code. Displays paired with other Macs aren't listed.
+
+**To move a display to another Mac, or start over**
+
+1. To move it, quit AiMeter on the old Mac first. Otherwise that Mac, being
+   nearby, may be the one that asks for the code.
+2. Hold + on the display for 5 seconds. It forgets the old Mac, your numbers,
+   the graphs and the time go from its screens, and it says "Looking for a
+   Mac".
+3. Type the code into the dialog on the Mac you want. If none appears, click
+   **Pair again** in that Mac's panel.
+
+If the old Mac was off or away, its panel keeps waiting for the display. To
+use the display with that Mac again, click **Pair again** there.
+
+The old Mac may still list the display in System Settings › Bluetooth. That
+entry does nothing now, and you can remove it. When there are any, the panel
+shows an ⓘ after "Display: … connected"; hover over the line to read about
+them.
+
+**If it won't pair**
+
+| The panel says | Do this |
+| --- | --- |
+| "… isn't paired" | The code was wrong, or the dialog was cancelled or timed out. Click **Pair again** for a new code. |
+| "… no longer knows this Mac" | macOS has an old pairing that the display doesn't. Remove it in System Settings › Bluetooth, then click **Pair again**. |
+| "… is paired to another Mac" | Clear that pairing first: hold + on the display for 5 seconds, and pair it here. |
+
+**What pairing protects.** Someone nearby with a Bluetooth sniffer can't read
+your numbers, and no other computer can send any to your display. They can
+still see that an AiMeter is there and in use. Anyone who can touch the
+display can read it, or clear its pairing. When you pair, check that the code
+is on *your* display: if AiMeter ever says it's connected to a new display
+without having asked for a code, it isn't a real one.
 
 ### Adding a source
 
@@ -453,9 +507,9 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | Path | What |
 | --- | --- |
 | `mac/` | The macOS menu bar app, a Swift package. |
-| `mac/Sources/AiMeterCore/` | The usage model and pace math, the CPU and Memory rules (`SystemReading`) and sampler, and the display's messages (`DevicePayload`). No UI, no Bluetooth. |
+| `mac/Sources/AiMeterCore/` | The usage model and pace math, the CPU and Memory rules (`SystemReading`) and sampler, the display's messages (`DevicePayload`), which display to connect to (`DisplayChoice`), and its leftover entries in macOS (`OldPairings`). No UI, no Bluetooth. |
 | `mac/Sources/AiMeterCore/Providers/` | `UsageProvider`, the interface each source implements, and a folder per source: `Antigravity/` (runs `agy usage` and parses it), `ClaudeCode/` (reads Claude Code's sign-in and asks the usage endpoint) and `Codex/` (runs `codex app-server` and parses its rate limits). |
-| `mac/Sources/AiMeterBLE/` | `DisplayLink`: finds the display, keeps the connection, and writes messages to it. |
+| `mac/Sources/AiMeterBLE/` | `DisplayLink`: finds the display, pairs with it, keeps the connection, and writes messages to it. |
 | `mac/Sources/AiMeter/` | The app: `UsageStore` (polling each provider, and sending each result to the display), `BrightnessFollower` (the built-in screen's brightness, for the display), `SystemMonitor` (CPU and memory once a second, for the panel) and `SystemFollower` (sends those samples to the display), `LoginItem`, `Snapshot`, and `Views/` with one file per view. |
 | `mac/Tests/AiMeterCoreTests/` | Swift Testing tests, with a recorded `agy usage --json` answer. |
 | `mac/scripts/` | `build-app.sh` and `test.sh`. |
@@ -464,7 +518,7 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | `firmware/src/board.h` | The board's pins, from Waveshare's examples. |
 | `firmware/src/display.cpp` | Starts the panel and links it to LVGL. |
 | `firmware/src/power.cpp` | The AXP2101 power chip: supply rails and the panel's reset. |
-| `firmware/src/buttons.cpp` | The three side buttons (GPIO 9, 18 and 10), debounced. |
+| `firmware/src/buttons.cpp` | The three side buttons (GPIO 9, 18 and 10). `press.h` debounces them and times holding +. |
 | `firmware/src/touch.cpp` | The CST9217 touch controller, polled for swipes. |
 | `firmware/src/imu.cpp` | The QMI8658 motion sensor's accelerometer. |
 | `firmware/src/orientation.cpp` | Which way up the display is, from the accelerometer. |
@@ -474,10 +528,10 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 | `firmware/src/sources.cpp` | The sources the display has a screen for, in order. |
 | `firmware/src/sources/` | One file per source with its `SourceInfo`, and its icon as an LVGL image, generated by `firmware/tools/make_logo.swift` from the press kits of [Antigravity](https://antigravity.google/press/) and [Anthropic](https://www.anthropic.com/press-kit), and OpenAI's Blossom from [openai.com/brand](https://openai.com/brand/) (made white for the black screen). |
 | `firmware/src/reading.cpp` | Pace, colour and formatting rules, the same as the Mac app's. |
-| `firmware/src/ble.cpp` | The Bluetooth LE service the Mac writes to. |
+| `firmware/src/ble.cpp` | The Bluetooth LE service the Mac writes to, and pairing. |
 | `firmware/src/protocol.cpp` | Parses the Mac's messages. |
 | `firmware/src/main.cpp` | Takes messages, redraws, switches screens, and keeps the clock and the status lines current. |
-| `firmware/test/` | Tests for the parser, reading rules, brightness, orientation, screen switching and the panel's idle rule, run on this computer. |
+| `firmware/test/` | Tests for the parser, reading rules, brightness, orientation, screen switching, button holds and the panel's idle rule, run on this computer. |
 | `firmware/lib/esp_lcd_sh8601/` | Espressif's panel driver (Apache-2.0), copied from Waveshare's examples. |
 | `docs/protocol.md` | The Bluetooth message format the app and the display share. |
 

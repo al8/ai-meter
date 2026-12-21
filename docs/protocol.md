@@ -5,16 +5,59 @@ Bluetooth LE central; the display is the peripheral. Version 1.
 
 ## Finding the display
 
-The display advertises with the name `AiMeter` and this service:
+The display advertises this service:
 
 | | UUID |
 | --- | --- |
 | Service | `6a7c0001-5b1e-4d2a-9c3f-a6e1d0b4c701` |
 | Reading characteristic (write) | `6a7c0002-5b1e-4d2a-9c3f-a6e1d0b4c701` |
 
-The Mac app scans for the service UUID, not the name, connects to the first
-display it finds, and remembers it. There's no pairing: a reading isn't
-secret, and anyone close enough could only change what one display shows.
+Its name is `AiMeter` and the last two bytes of the board's address, such as
+`AiMeter 169C`, in the scan response. The advertisement also has 3 bytes of
+manufacturer data: `FF FF` (no registered company), then the pairing state:
+
+| State | Meaning |
+| --- | --- |
+| `0` | Not paired. |
+| `1` | Paired with a Mac. Others leave it alone. |
+| `2` | Not paired, and asking to be: someone held + for 5 seconds. Lasts a minute, or until a Mac connects. |
+
+The Mac app scans for the service UUID, not the name. It connects at once to
+a display that's asking; otherwise, after listening for 3 seconds, to the
+only one not paired, or it lists them if there are several. Once paired it
+goes back to that display and no other.
+
+## Pairing
+
+The display takes writes only over an encrypted link from a Mac that was
+paired with a code. A write on any other link is refused with "insufficient
+authentication", which makes macOS start pairing:
+
+1. The display shows a new random 6-digit code, and the user types it into
+   macOS's dialog (passkey entry, the display as "display only").
+2. Both keep the keys, and use them to encrypt every later connection.
+
+- Only LE Secure Connections is accepted, not the older method, whose code
+  can be worked out from a recording of the pairing.
+- A paired display refuses to pair with another Mac, and shows no code.
+- A link that isn't encrypted within 60 seconds is dropped, so it can't keep
+  the paired Mac out.
+- The Mac writes one message first and the rest once that one is accepted.
+  After a refusal it stops, until the user asks or the display does.
+- Holding + for 5 seconds on a paired display deletes its keys, hangs up,
+  gives it a new random Bluetooth address (its name stays), and clears
+  every reading, the system history and the time from its screens. It then
+  asks to pair (state `2`).
+
+The new address is because macOS keeps its half of a pairing, and an app
+can't remove it: at the old address, macOS would insist on the old keys and
+fail. A display that starts up unpaired takes a new one too. The display
+hangs up on its own Mac only when it's unpaired, so the Mac app takes that as
+being forgotten, and a link that times out as the display being away.
+
+The display enforces this; macOS gives an app no way to insist on it. A fake
+display that never asks for a code could be sent readings, but only by a Mac
+that isn't paired yet.
 
 ## Sending a reading
 
@@ -179,7 +222,8 @@ or else the older reading's "Updated" line.
 
 | State | Status line |
 | --- | --- |
-| No Mac connected yet | `Waiting for the Mac` |
+| Not paired | `Waiting for Mac  •  hold + to pair` |
+| Paired, not connected since start-up | `Waiting for Mac` |
 | Connected, reading received | `Updated 2m ago` |
 | Connected, last refresh failed | the `e` message |
 | Connection lost | `Mac disconnected` (the last reading stays, its countdowns running) |

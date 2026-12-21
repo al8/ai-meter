@@ -7,6 +7,7 @@
 #include "brightness.h"
 #include "idle.h"
 #include "orientation.h"
+#include "press.h"
 #include "protocol.h"
 #include "reading.h"
 #include "system.h"
@@ -403,6 +404,32 @@ void test_a_press_wakes_the_panel_for_a_while() {
   TEST_ASSERT_FALSE(wrap.update(kOffAfterQuietMs));
 }
 
+// What one press of `ms` reports, polled every 10 ms.
+std::string pressFor(bool canHold, uint32_t ms) {
+  PressTracker p(canHold);
+  std::string out;
+  for (uint32_t t = 0; t <= ms + 100; t += 10) {
+    switch (p.update(t < ms, 1000 + t)) {
+      case PressEvent::None: break;
+      case PressEvent::Press: out += t < ms ? "press " : "press-on-release "; break;
+      case PressEvent::Holding: out += "holding "; break;
+      case PressEvent::Held: out += "held "; break;
+      case PressEvent::LetGo: out += "let-go "; break;
+    }
+  }
+  return out;
+}
+
+void test_a_hold_is_not_also_a_press() {
+  TEST_ASSERT_EQUAL_STRING("press ", pressFor(false, 200).c_str());
+  TEST_ASSERT_EQUAL_STRING("press ", pressFor(false, 6000).c_str());
+  TEST_ASSERT_EQUAL_STRING("", pressFor(false, 20).c_str());
+  TEST_ASSERT_EQUAL_STRING("", pressFor(true, 20).c_str());
+  TEST_ASSERT_EQUAL_STRING("press-on-release ", pressFor(true, 200).c_str());
+  TEST_ASSERT_EQUAL_STRING("holding let-go ", pressFor(true, 3000).c_str());
+  TEST_ASSERT_EQUAL_STRING("holding held ", pressFor(true, 6000).c_str());
+}
+
 void test_system_metrics_protocol_example_and_clamping() {
   Reading r;
   char error[64], source[kMaxSourceBytes];
@@ -532,6 +559,7 @@ int main() {
   RUN_TEST(test_window_labels_match_the_mac);
   RUN_TEST(test_panel_turns_off_without_messages);
   RUN_TEST(test_a_press_wakes_the_panel_for_a_while);
+  RUN_TEST(test_a_hold_is_not_also_a_press);
   RUN_TEST(test_system_metrics_protocol_example_and_clamping);
   RUN_TEST(test_system_history_formatting_and_tints);
   return UNITY_END();

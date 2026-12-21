@@ -23,7 +23,12 @@ struct UsagePanel: View {
             .padding(14)
             .frame(width: 340)
         }
-        .task { await store.refreshIfOlder(than: 20) }
+        // Each time the panel opens. Not `.task` or `.onAppear`: SwiftUI keeps
+        // the panel's views when it closes, so those run only the first time.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            Task { await store.refreshIfOlder(than: 20) }
+            Task { await display?.checkOldPairings() }
+        }
     }
 
     private var header: some View {

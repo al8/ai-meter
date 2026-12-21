@@ -958,10 +958,9 @@ namespace {
 lv_obj_t* flashBox = nullptr;
 lv_obj_t* flashLabel = nullptr;
 lv_timer_t* flashTimer = nullptr;
-constexpr uint32_t kFlashMs = 1500;
 }  // namespace
 
-void ui_flash(const char* text) {
+void ui_flash(const char* text, uint32_t forMs) {
   if (!flashBox) {
     // On the top layer, so it stays put while screens slide beneath it.
     flashBox = makePill(lv_layer_top(), "");
@@ -979,14 +978,58 @@ void ui_flash(const char* text) {
           lv_obj_add_flag(flashBox, LV_OBJ_FLAG_HIDDEN);
           lv_timer_pause(t);
         },
-        kFlashMs, nullptr);
+        forMs, nullptr);
     lv_timer_pause(flashTimer);
+  }
+  if (!text[0]) {
+    lv_obj_add_flag(flashBox, LV_OBJ_FLAG_HIDDEN);
+    lv_timer_pause(flashTimer);
+    return;
   }
   lv_label_set_text(flashLabel, text);
   lv_obj_center(flashBox);
   lv_obj_clear_flag(flashBox, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_move_foreground(flashBox);
+  lv_timer_set_period(flashTimer, forMs);
   lv_timer_reset(flashTimer);
   lv_timer_resume(flashTimer);
+}
+
+void ui_show_pairing_code(const char* name, int32_t code) {
+  static lv_obj_t* shade = nullptr;  // dims the screen, and holds the box
+  if (shade) {
+    lv_obj_del(shade);
+    shade = nullptr;
+  }
+  if (code < 0) return;
+  shade = makeBox(lv_layer_top());
+  lv_obj_set_size(shade, LV_PCT(100), LV_PCT(100));
+  lv_obj_set_style_bg_color(shade, kBackground, 0);
+  lv_obj_set_style_bg_opa(shade, LV_OPA_70, 0);
+
+  lv_obj_t* box = makeBox(shade);
+  lv_obj_set_size(box, kCardWidth, 252);
+  lv_obj_center(box);
+  lv_obj_set_style_bg_color(box, kCard, 0);
+  lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(box, 28, 0);
+  lv_obj_set_style_border_color(box, kSecondary, 0);
+  lv_obj_set_style_border_width(box, 1, 0);
+  lv_obj_set_style_border_opa(box, LV_OPA_50, 0);
+
+  auto line = [box](const lv_font_t* font, lv_color_t color, int y, const char* text) {
+    lv_obj_t* l = makeLabel(box, font, color);
+    lv_label_set_text(l, text);
+    lv_obj_align(l, LV_ALIGN_TOP_MID, 0, y);
+    return l;
+  };
+  line(&lv_font_montserrat_28, kText, 28, "Pair with your Mac");
+  line(&lv_font_montserrat_22, lv_color_hex(0xC7C7CC), 66, name);
+  char digits[12];
+  snprintf(digits, sizeof digits, "%03d %03d", int(code / 1000), int(code % 1000));
+  lv_obj_t* number = line(&lv_font_montserrat_48, kText, 114, digits);
+  lv_obj_set_style_text_letter_space(number, 4, 0);
+  line(&lv_font_montserrat_20, kSecondary, 188, "Type this code on the Mac");
 }
 
 void ui_show_screen(int screen, int slide) {

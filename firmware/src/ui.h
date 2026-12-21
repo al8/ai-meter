@@ -56,8 +56,13 @@ void ui_set_summary_status(const char* text, bool problem);
 void ui_set_system_status(const char* text, bool problem);
 
 // A note over whatever screen is shown, e.g. "Brightness 2 of 4", for a
-// moment.
-void ui_flash(const char* text);
+// moment. "" takes it away.
+void ui_flash(const char* text, uint32_t forMs = 1500);
+
+// The code to type on the Mac, in a box over whatever screen is shown
+// (docs/mockups/pairing.html), with the display's name; a negative code
+// takes the box away.
+void ui_show_pairing_code(const char* name, int32_t code);
 
 // ui_show_screen's slides, named for the way the picture moves. Left and
 // right keep the +1/-1 of a step to the next or previous screen.

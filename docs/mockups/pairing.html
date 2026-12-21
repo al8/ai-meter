@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AiMeter — Pairing mockup</title>
+<style>
+  :root { color-scheme: dark; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:#101114; color:#f5f5f7 }
+  * { box-sizing:border-box }
+  body { margin:0; padding:28px 18px; display:grid; justify-items:center; gap:18px }
+  h1 { font-size:20px; margin:0 }
+  h2 { font-size:13px; font-weight:600; margin:0 0 8px; color:#a7a7ae }
+  p { color:#a7a7ae; margin:0; text-align:center; max-width:660px }
+  button { font:inherit; color:#f5f5f7; background:#24262c; border:1px solid #41434a; border-radius:9px; padding:7px 12px; cursor:pointer }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; max-width:900px }
+  .controls button.on { background:#0a84ff; border-color:#0a84ff }
+  .stage { display:flex; flex-wrap:wrap; gap:36px; justify-content:center; align-items:flex-start }
+  .hidden { display:none !important }
+  /* The 480x480 panel at 1:1; positions follow firmware/src/ui.cpp. */
+  .device { padding:16px; border:1px solid #45464d; border-radius:36px; background:#08090b }
+  .screen { position:relative; width:480px; height:480px; background:#000; border-radius:24px; overflow:hidden; font-family:Montserrat,-apple-system,sans-serif }
+  .clock { position:absolute; top:18px; width:100%; text-align:center; font-size:48px; font-weight:600; line-height:52px }
+  .card { position:absolute; left:24px; width:432px; height:92px; background:#1C1C1E; border-radius:22px; padding:14px 24px }
+  .card b { font-size:36px; line-height:40px } .card span { margin-left:12px; font-size:22px; color:#C7C7CC }
+  .bar { height:8px; margin-top:12px; border-radius:8px; background:#2C2C2E } .bar i { display:block; height:100%; border-radius:8px; background:#0A84FF }
+  .bubble { position:absolute; top:286px; width:210px; height:138px; background:#1C1C1E; border-radius:22px; padding:16px 20px; color:#98989F; font-size:16px }
+  .bubble b { display:block; margin-top:8px; font-size:28px; color:#30D158 }
+  .off .card, .off .bubble { opacity:.4 }  .off .bubble b { color:#98989F }
+  .status { position:absolute; bottom:18px; width:100%; text-align:center; font-size:20px; line-height:24px; color:#FF9F0A }
+  .shade { position:absolute; inset:0; background:#000; opacity:.7 }
+  .pair { position:absolute; left:24px; top:114px; width:432px; height:252px; border-radius:28px; background:#1C1C1E; border:1px solid #98989F80; text-align:center }
+  .pair .t { margin-top:28px; font-size:28px; line-height:34px }
+  .pair .n { margin-top:4px; font-size:22px; line-height:28px; color:#C7C7CC }
+  .pair .c { margin-top:20px; font-size:48px; font-weight:600; line-height:56px; letter-spacing:4px }
+  .pair .h { margin-top:18px; font-size:20px; line-height:26px; color:#98989F }
+  .flash { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); padding:16px 28px; border-radius:99px; background:#2C2C2Ee6; border:1px solid #98989F80; font-size:28px; line-height:34px; white-space:nowrap }
+  .keys { display:flex; justify-content:space-around; margin-top:12px } .keys button { touch-action:none; user-select:none }
+  /* The foot of the Mac's panel (340 pt wide), and macOS's own dialog. */
+  .mac { width:340px } .pop { background:#262629; border:1px solid #ffffff24; border-radius:14px; padding:14px; font-size:12px; line-height:1.4 }
+  .above { color:#a1a1a8; text-align:center; padding:18px 0; border-radius:10px; background:#ffffff10; margin-bottom:10px }
+  .line { color:#a1a1a8 } .line.problem { color:#f5f5f7 } .line.problem::before { content:"⚠ "; color:#ff9f0a }
+  .row { display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:13px }
+  .pop button { font-size:12px; padding:3px 10px; border:0; border-radius:6px; background:#ffffff1f }
+  .tip { position:relative; cursor:default } .tip .i { font-size:13px }
+  .bubbletip { display:none; position:absolute; left:0; top:22px; z-index:2; width:290px; padding:6px 9px; border-radius:5px; background:#3a3a3e; border:1px solid #ffffff2e; color:#f5f5f7; font-size:11px }
+  .tip:hover .bubbletip, .tip:focus .bubbletip { display:block }
+  .foot { border-top:1px solid #ffffff1a; margin-top:10px; padding-top:9px; display:flex; justify-content:space-between; color:#a1a1a8 }
+  .dialog { margin-top:18px; border:1px dashed #6e6e76; border-radius:12px; padding:14px; background:#1d1d20; font-size:13px }
+  .dialog input { width:100%; margin:10px 0; padding:6px 9px; border-radius:6px; border:1px solid #55565d; background:#111; color:#fff; font:inherit }
+  .dialog .row { justify-content:flex-end; gap:8px; margin:0 } .err { color:#ff9f0a }
+  .note { max-width:860px; color:#a7a7ae; font-size:13px; border:1px solid #2c2d33; border-radius:10px; padding:10px 14px } .note b { color:#f5f5f7 }
+  .note ul { margin:0; padding-left:18px }
+</style>
+</head>
+<body>
+  <h1>Pairing the display with a Mac</h1>
+  <p>Pick a state, or try it: type the code into the dialog, cancel it, choose a display, or hold + for 5 seconds.</p>
+  <div class="controls" id="states"></div>
+  <div class="stage">
+    <div><h2>Desk display</h2><div class="device">
+      <div class="screen" id="screen">
+        <div class="clock" id="clock">2:20 PM</div>
+        <div class="card" style="top:80px" data-pct="84" data-sub="Resets in 3h 36m"><b></b><span></span><div class="bar"><i></i></div></div>
+        <div class="card" style="top:182px" data-pct="68" data-sub="Resets in 3h 00m"><b></b><span></span><div class="bar"><i></i></div></div>
+        <div class="bubble" style="left:24px">CPU<b id="cpu"></b></div><div class="bubble" style="left:246px">MEMORY<b id="mem"></b></div>
+        <div class="status" id="status"></div>
+        <div id="pair"><div class="shade"></div><div class="pair">
+          <div class="t">Pair with your Mac</div><div class="n">AiMeter 169C</div>
+          <div class="c" id="code"></div><div class="h">Type this code on the Mac</div>
+        </div></div>
+        <div class="flash hidden" id="flash"></div>
+      </div>
+      <div class="keys"><button>BOOT/–</button><button>PWR</button><button id="plus">+/KEY (hold 5 s)</button></div>
+    </div></div>
+    <div class="mac"><h2>Mac panel (bottom part)</h2>
+      <div class="pop"><div class="above">AI usage, CPU and Memory: unchanged</div><div id="link"></div>
+        <div class="foot"><span>☐ Start at login</span><span>Quit</span></div></div>
+      <div class="dialog" id="dialog"><b>macOS's own dialog</b> (its look and words are up to macOS)
+        <input id="entry" inputmode="numeric" maxlength="7" placeholder="6-digit code" aria-label="6-digit code">
+        <div class="err" id="err"></div><div class="row"><button id="cancel">Cancel</button><button id="ok">Connect</button></div></div>
+    </div>
+  </div>
+  <div class="note"><ul>
+    <li><b>Code box:</b> 432×252, centred over whichever screen is showing, which dims behind it. New random code each time. It wakes the panel, and goes away once paired, cancelled or timed out.</li>
+    <li><b>Holding + for 5 seconds, not paired:</b> asks to pair. An unpaired Mac nearby running AiMeter connects to this display, even if it found several or you cancelled before, and the code appears. "Looking for a Mac" stays on the display until then, or for a minute, then "No Mac found".</li>
+    <li><b>Holding + for 5 seconds, paired:</b> clears the pairing, and all the numbers, graphs and the time with it, then goes straight on to pairing as above.</li>
+    <li>After 1 second the display says what the hold will do ("Keep holding to pair" or "Keep holding to re-pair"), so an accidental hold can be let go. A short press still goes to the next screen, now when you let go.</li>
+    <li><b>"hold + to pair"</b> shows only while the display isn't paired. A paired one whose Mac is away just says "Waiting for Mac" or "Mac disconnected", because there the hold would clear a good pairing.</li>
+    <li><b>Mac panel:</b> one line, as today. It lists displays only when it finds more than one that isn't paired.</li>
+    <li><b>Old entries:</b> while the display is connected, a small ⓘ appears if macOS still lists old pairings of an AiMeter. Hover over the line to read about them. With none, there's no ⓘ.</li>
+    <li><b>Paired displays</b> never show a code to another Mac, and aren't in its list.</li>
+  </ul></div>
+<script>
+const $ = id => document.getElementById(id);
+const S = {
+  searching: ['Looking', 'Display: looking for an AiMeter display…'],
+  choosing:  ['Several found', 'Display: choose the one on your desk'],
+  pairing:   ['Pairing', 'Display: type the code shown on AiMeter 169C'],
+  notPaired: ['Not paired', "Display: AiMeter 169C isn't paired"],
+  taken:     ['Paired to another Mac', 'Display: the one nearby is paired to another Mac. To use it here, hold + on it for 5 seconds.'],
+  connected: ['Paired', 'Display: AiMeter 169C connected'],
+  leftovers: ['Paired, old entries', 'Display: AiMeter 169C connected'],
+  away:      ['Paired, Mac away', 'Display: waiting for AiMeter 169C…'],
+};
+let state, code = '', timers = [];
+const problem = s => s === 'notPaired' || s === 'taken';
+function go(next) {
+  state = next;
+  if (next === 'pairing') code = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
+  const on = next === 'connected' || next === 'leftovers';
+  $('states').innerHTML = Object.keys(S).map(k => `<button data-s="${k}" class="${k === next ? 'on' : ''}">${S[k][0]}</button>`).join('');
+  $('screen').classList.toggle('off', !on);
+  // Not paired: nothing of the old Mac's is left on the display.
+  const empty = ['searching', 'choosing', 'pairing', 'notPaired'].includes(next);
+  $('clock').textContent = empty ? '' : '2:20 PM';
+  document.querySelectorAll('.card').forEach(c => {
+    c.querySelector('b').textContent = empty ? '--' : c.dataset.pct + '%';
+    c.querySelector('span').textContent = empty ? '' : c.dataset.sub;
+    c.querySelector('i').style.width = (empty ? 0 : c.dataset.pct) + '%';
+  });
+  $('cpu').textContent = on ? 'Nominal' : 'Unknown'; $('mem').textContent = on ? 'Normal' : 'Unknown';
+  $('status').textContent = on ? '' : next === 'away' ? 'Waiting for Mac' : next === 'taken' ? 'Mac disconnected' : 'Waiting for Mac  •  hold + to pair';
+  $('pair').classList.toggle('hidden', next !== 'pairing'); $('dialog').classList.toggle('hidden', next !== 'pairing');
+  $('code').textContent = code.slice(0, 3) + ' ' + code.slice(3);
+  $('entry').value = ''; $('err').textContent = '';
+  let html = `<div class="line ${problem(next) ? 'problem' : ''}">${S[next][1]}</div>`;
+  if (next === 'choosing') html += ['AiMeter 169C', 'AiMeter 4B20'].map(n => `<div class="row"><span>${n}</span><button data-pick="${n}">Connect</button></div>`).join('');
+  if (next === 'notPaired' || next === 'away') html += '<div class="row"><span></span><button data-again>Pair again</button></div>';
+  if (next === 'leftovers') html = `<div class="line tip" tabindex="0">${S[next][1]} <span class="i">ⓘ</span><div class="bubbletip">System Settings › Bluetooth still lists 2 old pairings of this display, marked Not Connected. They do nothing, and you can remove them.</div></div>`;
+  $('link').innerHTML = html;
+}
+function flash(text, ms) { $('flash').textContent = text; $('flash').classList.remove('hidden'); if (ms) timers.push(setTimeout(() => $('flash').classList.add('hidden'), ms)); }
+$('states').onclick = e => e.target.dataset.s && go(e.target.dataset.s);
+$('link').onclick = e => { if (e.target.dataset.pick === 'AiMeter 169C' || 'again' in e.target.dataset) go('pairing'); else if (e.target.dataset.pick) flash('Code is on the other display', 1500); };
+$('cancel').onclick = () => go('notPaired');
+$('ok').onclick = () => $('entry').value.replace(/\s/g, '') === code ? go('connected') : go('notPaired');
+$('entry').onkeydown = e => { if (e.key === 'Enter') $('ok').click(); };
+const clear = () => { timers.forEach(clearTimeout); timers = []; };
+const paired = () => ['connected', 'leftovers', 'away', 'taken'].includes(state);
+$('plus').onpointerdown = () => {
+  clear(); $('flash').classList.add('hidden');
+  if (state === 'pairing') return;
+  const was = paired();
+  timers = [setTimeout(() => flash(was ? 'Keep holding to re-pair' : 'Keep holding to pair'), 1000),
+    setTimeout(() => { clear(); $('flash').classList.add('hidden'); go('searching'); flash('Looking for a Mac'); timers = [setTimeout(() => { $('flash').classList.add('hidden'); go('pairing'); }, 2000)]; }, 5000)];
+};
+$('plus').onpointerup = $('plus').onpointerleave = () => { if ($('flash').textContent !== 'Looking for a Mac') { clear(); $('flash').classList.add('hidden'); } };
+go('pairing');
+</script>
+</body>
+</html>

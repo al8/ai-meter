@@ -4,6 +4,7 @@ Living design reference for the **480×480 Waveshare ESP32-C6-Touch-AMOLED-2.16*
 - `docs/mockups/summary-screen.html` — Summary screen (screen 0)
 - `docs/mockups/system-screen.html` — Mac System screen (screen 1)
 - `docs/mockups/codex-screen.html` — Codex screen: paid (5-hour + Weekly) and Free (one 30-day card) states, white OpenAI Blossom, hidden when the Codex CLI is missing
+- `docs/mockups/pairing.html` — pairing: the code box, holding +, and the Mac panel's display line
 - `docs/mockups/touchscreen.html` — swipe navigation playground; screen designs and values are illustrative, not accurate firmware reproductions
 - `docs/mockups/menubar-popover.html` — macOS menu bar popover (Option C1, 4 consumption states, Antigravity, Claude Code & Codex cards, CPU & Memory bubbles)
 - `docs/mockups/menubar-label.html` — macOS menu bar label: options A–F for adding thermal & memory pressure beside the %; **B chosen** (icons only when raised)
@@ -48,7 +49,16 @@ Top-to-bottom layout:
    - **Left — CPU (`x = 24`):** laid out like Memory: `"CPU"` title top-left, bright `#E5E5EA` CPU `%` (16 pt) top-right, 28 pt thermal state word (`Nominal`/`Moderate`/`Heavy`…, tinted like the old pill's text), over a full-bleed bottom-aligned 2-minute (120-point) `lv_chart` sparkline backdrop (no `"2m"` label). Colored 2 px border when thermal is above Nominal.
    - **Right — Memory (`x = 246`):** `"MEMORY"` title top-left, bright `#E5E5EA` RAM `%` top-right, 28 pt pressure word (`Normal`/`Warning`/`Critical`), bottom-left Swap I/O (`0 MB/s` in `#E5E5EA`, `#FFFFFF` when active ≥ 1 MB/s), bottom-right conditional `Swap X.XG` shown **only** when `memPressure >= 1` (Warning/Critical), over a full-bleed `210×96` bottom-aligned 2-minute log-scaled Swap I/O sparkline backdrop. Colored 2 px border on Warning/Critical.
    - **Stale / missing Mac stats (`> 10 s` or disconnected):** Both CPU & Memory bubbles dim to `LV_OPA_40`, clear warning borders, and display `?%`, `Unknown` (thermal & pressure), and `? MB/s`.
-4. **Footer (`summary.status`):** Intentionally **blank when healthy** (no `"Updated ..."` footer). Renders in amber in priority order: `Waiting for Mac` → `Mac disconnected` → `Syncing with Mac...` → `No data from Mac` → `Mac stats stale` → `<Source>  •  <error>` → `AI usage stale` / `<Source> stale`.
+4. **Footer (`summary.status`):** Intentionally **blank when healthy** (no `"Updated ..."` footer). Renders in amber in priority order: `Waiting for Mac  •  hold + to pair` (not paired) → `Waiting for Mac` → `Mac disconnected` → `Syncing with Mac...` → `No data from Mac` → `Mac stats stale` → `<Source>  •  <error>` → `AI usage stale` / `<Source> stale`.
+
+---
+
+## Pairing (`ui_show_pairing_code`, over any screen)
+
+- **Code box:** `432×252`, centred, `kCard` with a 1 px border, on `lv_layer_top()` over a 70% black shade: "Pair with your Mac" (28 pt), the display's name (22 pt), the code as `482 913` (48 pt, 4 px letter spacing), "Type this code on the Mac" (20 pt grey). It keeps the panel on, and goes when pairing ends either way.
+- **Holding +** (`ui_flash` notes): after 1 s "Keep holding to pair", or "Keep holding to re-pair" on a paired display, whose pairing is then cleared first; at 5 s "Looking for a Mac", which stays until the code appears or, after a minute, "No Mac found". Letting go in between cancels. A short press acts on release.
+- **Unpairing empties every screen** (`clearData`): `--` for each limit, `Unknown` and `?` for CPU and Memory, no sparklines, no clock. The cards for the sources last seen stay, dimmed.
+- **"hold + to pair"** shows only while unpaired: on a paired display the hold would clear a good pairing.
 
 ---
 

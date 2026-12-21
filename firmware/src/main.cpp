@@ -171,6 +171,13 @@ void minutesText(uint32_t ms, const char* prefix, const char* suffix, char* out,
   snprintf(out, n, "%s%s%s", prefix, d, suffix);
 }
 
+// The status line while no Mac is connected. A paired display doesn't
+// mention +: holding it would clear a good pairing.
+const char* noMacText() {
+  if (!ble_paired()) return "Waiting for Mac  •  hold + to pair";
+  return everConnected ? "Mac disconnected" : "Waiting for Mac";
+}
+
 // A source's status line: the state of the link to the Mac
 // (docs/protocol.md), and whether it is a problem. The link is shared; a
 // failure or a stale reading is the source's own.
@@ -180,7 +187,7 @@ void updateStatus(int i, uint32_t now) {
   bool problem = true;
 
   if (!ble_connected()) {
-    snprintf(next, sizeof next, everConnected ? "Mac disconnected" : "Waiting for the Mac");
+    snprintf(next, sizeof next, "%s", noMacText());
   } else if (!s.everHeard) {
     snprintf(next, sizeof next, "Connected  •  waiting for a reading");
   } else if (now - s.lastMessageMs > kSources[i]->staleAfterMs) {
@@ -237,7 +244,7 @@ void updateSummaryStatus(uint32_t now) {
   bool allAiStale = count > 0 && staleAiCount == count;
 
   if (!connected) {
-    snprintf(next, sizeof next, everConnected ? "Mac disconnected" : "Waiting for Mac");
+    snprintf(next, sizeof next, "%s", noMacText());
     problem = true;
   } else if (!anyAiHeard && !systemState.everHeard) {
     snprintf(next, sizeof next, "Syncing with Mac...");
@@ -269,7 +276,7 @@ void updateSystemStatus(uint32_t now) {
   bool problem = true;
 
   if (!ble_connected()) {
-    snprintf(next, sizeof next, everConnected ? "Mac disconnected" : "Waiting for the Mac");
+    snprintf(next, sizeof next, "%s", noMacText());
   } else if (!systemState.everHeard) {
     snprintf(next, sizeof next, "Connected  •  waiting for metrics");
   } else if (now - systemState.lastMessageMs > kSystemStaleAfterMs) {
@@ -372,6 +379,26 @@ void updateClock(uint32_t now) {
     strcpy(clockText, next);
     ui_set_clock(clockText);
   }
+}
+
+// Unpaired, the display goes back to empty: the numbers, the graphs and the
+// time were the old Mac's. Which sources have a card stays, until the next
+// Mac says.
+void clearData(uint32_t now) {
+  for (int i = 0; i < sourceCount; i++) {
+    SourceState& s = sources[i];
+    s.reading = aimeter::Reading();
+    s.failure[0] = '\0';
+    s.everHeard = false;
+    ui_show(i, s.reading, now);
+  }
+  systemState.everHeard = false;
+  systemState.history.clear();
+  ui_show_system(nullptr, systemState.history);
+  everConnected = false;
+  clock = aimeter::Clock();
+  updateClock(now);
+  updateStatuses(now);
 }
 
 void showScreen(int screen, int slide) {
@@ -503,6 +530,28 @@ void setup() {
   Serial.printf("aimeter: free heap after Bluetooth %u\n", ESP.getFreeHeap());
 }
 
+bool lookingForMac = false;  // after holding +, until a code appears
+uint32_t lookingSinceMs = 0;
+
+// Shows the pairing code while there is one, with the panel on.
+void updatePairing(uint32_t now) {
+  static int32_t shownCode = -1;
+  int32_t code = ble_pairing_code();
+  if (code >= 0 || lookingForMac) idle.press(now);
+  if (lookingForMac) {
+    if (code >= 0 || ble_connected()) {
+      lookingForMac = false;
+      ui_flash("");
+    } else if (now - lookingSinceMs > kAskForMs) {
+      lookingForMac = false;
+      ui_flash("No Mac found", 4000);
+    }
+  }
+  if (code == shownCode) return;
+  shownCode = code;
+  ui_show_pairing_code(ble_name(), code);
+}
+
 // Turns the panel off or on as the idle rule says.
 void applyIdle(bool on) {
   static bool wasOn = true;
@@ -514,12 +563,21 @@ void applyIdle(bool on) {
 
 void loop() {
   uint32_t now = millis();
+  ble_poll(now);
+  // Once the old Mac is gone, so that none of its messages can follow; the
+  // last ones are taken first.
+  static bool cleared = false;
+  bool noMac = !ble_paired() && !ble_connected();
   takeMessages(now);
+  if (noMac && !cleared) clearData(now);
+  cleared = noMac;
   pollTouch(now);
+  updatePairing(now);
 
   Button pressed = buttons_poll(now);
-  // A press while the panel is off only wakes it.
-  if (pressed != Button::None && idle.press(now)) pressed = Button::None;
+  // A press while the panel is off only wakes it; a hold says on the screen
+  // what it will do, so it carries on.
+  if (pressed != Button::None && idle.press(now) && pressed != Button::PlusHolding) pressed = Button::None;
   applyIdle(idle.update(now));
 
   switch (pressed) {
@@ -537,6 +595,22 @@ void loop() {
       break;
     case Button::Plus:
       stepScreen(+1);
+      break;
+    case Button::PlusHolding:
+      if (ble_pairing_code() < 0) ui_flash(ble_paired() ? "Keep holding to re-pair" : "Keep holding to pair", 10000);
+      break;
+    case Button::PlusHeld:
+      if (ble_pairing_code() >= 0) break;
+      if (ble_paired()) ble_forget();
+      ble_ask_to_pair(now);
+      lookingForMac = true;
+      lookingSinceMs = now;
+      ui_flash("Looking for a Mac", kAskForMs + 5000);  // updatePairing ends it
+      updateStatuses(now);
+      break;
+    case Button::PlusLetGo:
+      lookingForMac = false;
+      ui_flash("");
       break;
     case Button::None:
       break;

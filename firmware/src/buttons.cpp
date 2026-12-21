@@ -3,26 +3,22 @@
 #include <Arduino.h>
 
 #include "board.h"
+#include "press.h"
 
 namespace {
-
-// A press counts once the pin has read "down" this long.
-constexpr uint32_t kDebounceMs = 30;
 
 struct Key {
   Button button;
   int pin;
   bool activeHigh;
-  bool down;
-  bool reported;
-  uint32_t changedMs;
+  aimeter::PressTracker press;
 };
 
 // From the schematic's KEYS block.
 Key keys[] = {
-    {Button::Minus, PIN_BUTTON_MINUS, false, false, false, 0},
-    {Button::Power, PIN_BUTTON_POWER, true, false, false, 0},
-    {Button::Plus, PIN_BUTTON_PLUS, false, false, false, 0},
+    {Button::Minus, PIN_BUTTON_MINUS, false, aimeter::PressTracker(false)},
+    {Button::Power, PIN_BUTTON_POWER, true, aimeter::PressTracker(false)},
+    {Button::Plus, PIN_BUTTON_PLUS, false, aimeter::PressTracker(true)},
 };
 
 }  // namespace
@@ -36,14 +32,13 @@ void buttons_begin() {
 Button buttons_poll(uint32_t now) {
   for (Key& k : keys) {
     bool down = (digitalRead(k.pin) == HIGH) == k.activeHigh;
-    if (down != k.down) {
-      k.down = down;
-      k.changedMs = now;
-      if (!down) k.reported = false;
-    }
-    if (k.down && !k.reported && now - k.changedMs >= kDebounceMs) {
-      k.reported = true;
-      return k.button;
+    switch (k.press.update(down, now)) {
+      case aimeter::PressEvent::None: break;
+      case aimeter::PressEvent::Press: return k.button;
+      // Only + can be held.
+      case aimeter::PressEvent::Holding: return Button::PlusHolding;
+      case aimeter::PressEvent::Held: return Button::PlusHeld;
+      case aimeter::PressEvent::LetGo: return Button::PlusLetGo;
     }
   }
   return Button::None;
@@ -53,7 +48,10 @@ const char* button_name(Button b) {
   switch (b) {
     case Button::Minus: return "BOOT/-";
     case Button::Power: return "PWR";
-    case Button::Plus: return "+/KEY";
+    case Button::Plus:
+    case Button::PlusHolding:
+    case Button::PlusHeld:
+    case Button::PlusLetGo: return "+/KEY";
     default: return "none";
   }
 }
