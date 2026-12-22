@@ -139,7 +139,7 @@ off until they turn it on.
 | `firmware/lib/esp_lcd_sh8601/` | Espressif's panel driver (Apache-2.0), copied from Waveshare's examples. |
 | `case/` | The display's case, as a Bambu Studio 3MF project (see the README). |
 | `web/` | The [web installer](https://al8.github.io/ai-meter/) for the display: its page, and `build-site.sh`, which adds [ESP Web Tools](https://github.com/esphome/esp-web-tools), the built firmware, and the [UI mockups](https://al8.github.io/ai-meter/mockups/), each marked with the commit it's from. |
-| `docs/` | `how-it-works.md`, this page, `images/` (the README's pictures), `protocol.md` (the Bluetooth message format), `ui-design.md` and its interactive `mockups/`. |
+| `docs/` | `how-it-works.md`, this page, `images/` (the README's pictures; `make-screenshots.mjs` remakes the display ones from the mockups), `protocol.md` (the Bluetooth message format), `ui-design.md` and its interactive `mockups/`. |
 | `.github/workflows/` | `ci.yml` runs the tests and builds both parts on pushes to main and on pull requests; `release.yml` publishes a release. |
 
 ## Notes for building with only the Command Line Tools

@@ -65,6 +65,12 @@ pio run -e waveshare-c6-amoled-216 -t upload --upload-port <port>
   `docs/protocol.md`, where they mention it) in the same change.
 - For UI changes, update and confirm the interactive HTML mockup in
   `docs/mockups/` with the user before implementing in SwiftUI or LVGL.
+- After changing the summary, system or Codex mockup, refresh the README's
+  display screenshots: `node docs/images/make-screenshots.mjs` (Node 22+,
+  Chrome; no npm install). Look at the new `docs/images/display-*.png` before
+  committing them. It's repeatable, so a screen that didn't change gives an
+  identical file. To add or change a shot, edit the `shots` list at its top
+  and the README's table, keeping the captions true to the pictures.
 - `AgyCLI`, `AgyError` and `AGY_PATH` keep their names: they're about
   Antigravity's `agy` command, not the project.
 
