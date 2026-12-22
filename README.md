@@ -16,6 +16,17 @@ Codex.
 
 <img src="docs/images/panel.png" width="336" alt="The AiMeter panel: Antigravity, Claude Code and Codex limits with reset times, CPU and memory bubbles, and the display's connection">
 
+What the desk display shows, as drawn in its mockups. Press + or −, or swipe,
+to change screens; [docs/ui-design.md](docs/ui-design.md) describes every
+screen, and the [interactive mockups](https://al8.github.io/ai-meter/mockups/)
+let you try them.
+
+<table>
+<tr><td align="center"><img src="docs/images/display-summary-healthy.png" width="240" alt="Summary screen: three AI 5-hour limits in blue, and calm CPU and memory"><br>Summary, all healthy</td><td align="center"><img src="docs/images/display-summary-ahead-warm.png" width="240" alt="Summary screen: limits in amber and red, the weekly limit shown, CPU Moderate and memory Warning"><br>Summary, ahead of pace and warm</td></tr>
+<tr><td align="center"><img src="docs/images/display-system-calm.png" width="240" alt="Mac system screen: low CPU, nominal thermal state, normal memory pressure"><br>Mac system, calm</td><td align="center"><img src="docs/images/display-system-busy-swapping.png" width="240" alt="Mac system screen: 82% CPU, moderate thermal state, memory Warning with swapping"><br>Mac system, busy, warm and swapping</td></tr>
+<tr><td align="center"><img src="docs/images/display-codex-paid.png" width="240" alt="Codex screen: 5-hour and weekly limits on pace"><br>Codex, paid plan on pace</td><td align="center"><img src="docs/images/display-codex-free.png" width="240" alt="Codex screen: one 30-day limit, ahead of pace"><br>Codex, Free plan’s 30-day limit</td></tr>
+</table>
+
 AiMeter is a personal project. It isn't affiliated with or endorsed by Google,
 Anthropic, OpenAI, Waveshare, SolidCraft or Bambu Lab. Their names and logos belong to them.
 
