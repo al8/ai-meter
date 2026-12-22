@@ -8,6 +8,9 @@ build/
 compile_commands.json
 .cache/
 
+# CodeGraph index (regenerable with `codegraph init`)
+.codegraph/
+
 # Editors and local settings
 .DS_Store
 .vscode/
