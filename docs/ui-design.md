@@ -1,11 +1,12 @@
 # AiMeter Desk Display UI Design
 
-Living design reference for the **480×480 Waveshare ESP32-C6-Touch-AMOLED-2.16** display (`firmware/src/ui.cpp`, `firmware/src/main.cpp`). Interactive browser playgrounds live in `docs/mockups/`:
+Living design reference for the **480×480 Waveshare ESP32-C6-Touch-AMOLED-2.16** display (`firmware/src/ui.cpp`, `firmware/src/main.cpp`). Interactive browser playgrounds live in `docs/mockups/`; each release also publishes them at [al8.github.io/ai-meter/mockups](https://al8.github.io/ai-meter/mockups/), marked with the commit they're from:
 - `docs/mockups/summary-screen.html` — Summary screen (screen 0)
 - `docs/mockups/system-screen.html` — Mac System screen (screen 1)
 - `docs/mockups/codex-screen.html` — Codex screen: paid (5-hour + Weekly) and Free (one 30-day card) states, white OpenAI Blossom, hidden when the Codex CLI is missing
 - `docs/mockups/pairing.html` — pairing: the code box, holding +, and the Mac panel's display line
 - `docs/mockups/first-run.html` — Claude Code usage off, the warning before turning it on, and setting up a display with the web installer
+- `docs/mockups/version.html` — the firmware version: a 3-second note at start-up, and after the display's name in the Mac panel
 - `docs/mockups/touchscreen.html` — swipe navigation playground; screen designs and values are illustrative, not accurate firmware reproductions
 - `docs/mockups/menubar-popover.html` — macOS menu bar popover (Option C1, 4 consumption states, Antigravity, Claude Code & Codex cards, CPU & Memory bubbles)
 - `docs/mockups/menubar-label.html` — macOS menu bar label: options A–F for adding thermal & memory pressure beside the %; **B chosen** (icons only when raised)

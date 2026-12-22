@@ -1,7 +1,7 @@
 # AiMeter
 
-A macOS menu bar app that shows AI usage limits (Antigravity's Gemini
-limits, and your Claude Code plan's), and firmware for a Waveshare
+A macOS menu bar app that shows AI usage limits (Antigravity, Claude Code and
+Codex) and Mac CPU/memory pressure, and firmware for a Waveshare
 ESP32-C6-Touch-AMOLED-2.16 desk display that shows them, fed over Bluetooth
 LE. Renamed from AgyMeter on 2026-12-10.
 

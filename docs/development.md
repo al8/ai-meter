@@ -34,6 +34,10 @@ from internal RAM. It's a PlatformIO project, with the platform and library
 versions pinned in `firmware/platformio.ini`. It shows `--` and "Waiting
 for Mac" until the Mac app connects and sends a reading.
 
+Its version comes from git when it's built (`firmware/tools/version.py`): the
+latest `v*` tag, plus how many commits past it. Fetch the tags, or a clone
+without them builds as `dev`.
+
 ```sh
 cd firmware
 pio run -e waveshare-c6-amoled-216              # build
@@ -134,7 +138,7 @@ off until they turn it on.
 | `firmware/test/` | Tests for the parser, reading rules, brightness, orientation, screen switching, button holds and the panel's idle rule, run on this computer. |
 | `firmware/lib/esp_lcd_sh8601/` | Espressif's panel driver (Apache-2.0), copied from Waveshare's examples. |
 | `case/` | The display's case, as a Bambu Studio 3MF project (see the README). |
-| `web/` | The [web installer](https://al8.github.io/ai-meter/) for the display: its page, and `build-site.sh`, which adds [ESP Web Tools](https://github.com/esphome/esp-web-tools) and the built firmware. |
+| `web/` | The [web installer](https://al8.github.io/ai-meter/) for the display: its page, and `build-site.sh`, which adds [ESP Web Tools](https://github.com/esphome/esp-web-tools), the built firmware, and the [UI mockups](https://al8.github.io/ai-meter/mockups/), each marked with the commit it's from. |
 | `docs/` | `how-it-works.md`, this page, `images/` (the README's pictures), `protocol.md` (the Bluetooth message format), `ui-design.md` and its interactive `mockups/`. |
 | `.github/workflows/` | `ci.yml` runs the tests and builds both parts on pushes to main and on pull requests; `release.yml` publishes a release. |
 

@@ -35,7 +35,12 @@ A source you don't have just says what to install.
 
 ## Install the Mac app
 
-There's no ready-made download; you build it yourself:
+There's no ready-made download; you build it yourself. A download would
+need Apple's notarization, which needs a paid Apple Developer account. macOS
+blocks apps from the internet that aren't notarized, and getting past that
+means telling people to override a security warning. An app you build on your
+own Mac isn't blocked, and you can read the code before you run it, including
+the part that reads Claude Code's sign-in. Building takes a minute or two:
 
 ```sh
 git clone https://github.com/al8/ai-meter.git
@@ -110,9 +115,8 @@ If the old Mac was off or away, its panel keeps waiting for the display. To
 use the display with that Mac again, click **Pair again** there.
 
 The old Mac may still list the display in System Settings › Bluetooth. That
-entry does nothing now, and you can remove it. When there are any, the panel
-shows an ⓘ after "Display: … connected"; hover over the line to read about
-them.
+entry does nothing now, and you can remove it. When there are any, hovering over
+the panel's "Display: … connected" line, marked ⓘ, says so.
 
 **If it won't pair**
 
@@ -137,9 +141,11 @@ your Mac.
 - **Antigravity and Codex:** AiMeter runs their own commands and reads the
   answer. It never sees your sign-in.
 - **Claude Code:** off until you turn it on. AiMeter then reads the sign-in
-  Claude Code keeps in your keychain, and uses it to ask Anthropic for your
-  limits. It doesn't store, log or change the sign-in, and sends it only to
-  api.anthropic.com. **Anthropic doesn't document this, and
+  Claude Code keeps in your keychain through macOS's `security` tool, and uses
+  it to ask Anthropic for your limits. It doesn't store, log or change the
+  sign-in, and sends it only to api.anthropic.com. Choosing **Always Allow**
+  for `security` also lets other programs running under your user read that
+  keychain item without prompting. **Anthropic doesn't document this, and
   [its terms](https://code.claude.com/docs/en/legal-and-compliance) restrict
   other apps from using plan sign-ins.** It could stop working, or affect your
   account.
@@ -152,7 +158,8 @@ your Mac.
   brightness aren't public interfaces, so an update could break either one.
 - The display works with one Mac at a time, and only that Waveshare board is
   supported.
-- The display is updated over USB, not Bluetooth.
+- Updating the display's firmware means plugging it in by USB and using the
+  web page again. Bluetooth carries only the readings.
 
 ## More
 

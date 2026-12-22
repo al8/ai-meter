@@ -11,8 +11,8 @@ let package = Package(
     targets: [
         // Reads usage limits, one provider per AI company (Providers/:
         // Antigravity through `agy usage --json`, Claude Code through its
-        // usage endpoint), and builds the messages for the display. No UI
-        // and no Bluetooth.
+        // usage endpoint, Codex through `codex app-server`), and builds the
+        // messages for the display. No UI and no Bluetooth.
         .target(name: "AiMeterCore"),
         // The Bluetooth LE link to the display (docs/protocol.md). Sends
         // bytes; AiMeterCore's DevicePayload makes them.
