@@ -42,17 +42,22 @@ public final class DisplayLink: NSObject {
 
     public static let serviceUUID = CBUUID(string: "6a7c0001-5b1e-4d2a-9c3f-a6e1d0b4c701")
     public static let readingUUID = CBUUID(string: "6a7c0002-5b1e-4d2a-9c3f-a6e1d0b4c701")
+    public static let versionUUID = CBUUID(string: "6a7c0003-5b1e-4d2a-9c3f-a6e1d0b4c701")
 
     public private(set) var state: State = .idle
     /// How many old pairings with the connected display macOS still lists, as
     /// of the last `checkOldPairings`.
     public private(set) var oldPairings = 0
+    /// The connected display's firmware version; nil until read, and for
+    /// firmware too old to say.
+    public private(set) var firmwareVersion: FirmwareVersion?
     /// When a message last reached the display.
     public private(set) var lastSent: Date?
 
     @ObservationIgnored private var central: CBCentralManager?
     @ObservationIgnored private var peripheral: CBPeripheral?
     @ObservationIgnored private var reading: CBCharacteristic?
+    @ObservationIgnored private var version: CBCharacteristic?
     /// The newest message per slot.
     @ObservationIgnored private var newest: [String: Data] = [:]
     /// The display accepted a write on this connection.
@@ -139,6 +144,10 @@ public final class DisplayLink: NSObject {
         peripheral.writeValue(data, for: reading, type: .withResponse)
     }
 
+    private func readVersion() {
+        if let peripheral, let version { peripheral.readValue(for: version) }
+    }
+
     private static func name(of p: CBPeripheral) -> String { p.name ?? "AiMeter" }
 
     private func connect(_ p: CBPeripheral) {
@@ -220,6 +229,8 @@ public final class DisplayLink: NSObject {
 
     private func endLink() {
         reading = nil
+        version = nil
+        firmwareVersion = nil
         trusted = false
         probing = false
     }
@@ -308,7 +319,7 @@ extension DisplayLink: @preconcurrency CBPeripheralDelegate {
             }
             return
         }
-        peripheral.discoverCharacteristics([Self.readingUUID], for: service)
+        peripheral.discoverCharacteristics([Self.readingUUID, Self.versionUUID], for: service)
     }
 
     public func peripheral(
@@ -317,7 +328,14 @@ extension DisplayLink: @preconcurrency CBPeripheralDelegate {
         guard peripheral === self.peripheral,
               let c = service.characteristics?.first(where: { $0.uuid == Self.readingUUID }) else { return }
         reading = c
-        probe()
+        version = service.characteristics?.first(where: { $0.uuid == Self.versionUUID })
+        if trusted {
+            // Found again after the display said they changed.
+            write()
+            readVersion()
+        } else {
+            probe()
+        }
     }
 
     public func peripheral(
@@ -341,5 +359,23 @@ extension DisplayLink: @preconcurrency CBPeripheralDelegate {
         isPaired = true
         state = .connected(name: Self.name(of: peripheral))
         write()
+        readVersion()
+    }
+
+    /// The display's characteristics changed (new firmware): find them again.
+    public func peripheral(_ peripheral: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
+        guard peripheral === self.peripheral, invalidatedServices.contains(where: { $0.uuid == Self.serviceUUID })
+        else { return }
+        reading = nil
+        version = nil
+        firmwareVersion = nil
+        peripheral.discoverServices([Self.serviceUUID])
+    }
+
+    public func peripheral(
+        _ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?
+    ) {
+        guard peripheral === self.peripheral, characteristic.uuid == Self.versionUUID, error == nil else { return }
+        firmwareVersion = FirmwareVersion(characteristic.value)
     }
 }

@@ -57,7 +57,8 @@ struct DisplayStatus: View {
             // panel's translucent grey.
             HStack(spacing: 4) {
                 Text(text)
-                if link.oldPairings > 0 { Image(systemName: "info.circle") }
+                // There's more on hover.
+                if !help.isEmpty { Image(systemName: "info.circle") }
             }
             .foregroundStyle(isProblem ? .primary : .secondary)
         } icon: {
@@ -66,8 +67,18 @@ struct DisplayStatus: View {
         }
             .font(.caption)
             .fixedSize(horizontal: false, vertical: true)
-            .help(oldPairingsHelp)
+            .help(help)
             .onHover { if $0 { Task { await link.checkOldPairings() } } }
+    }
+
+    /// "" shows no tooltip.
+    private var help: String {
+        [versionHelp, oldPairingsHelp].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    private var versionHelp: String {
+        guard case .connected = link.state else { return "" }
+        return link.firmwareVersion?.description ?? ""
     }
 
     /// "" shows no tooltip.
@@ -93,7 +104,7 @@ struct DisplayStatus: View {
         case .notPaired(let name, forgotten: false): "Display: \(name) isn't paired"
         case .notPaired(let name, forgotten: true): "Display: \(name) no longer knows this Mac. Remove it in System Settings › Bluetooth, then pair again."
         case .connecting(let name): "Display: waiting for \(name)…"
-        case .connected(let name): "Display: \(name) connected"
+        case .connected(let name): "Display: \(name) connected" + (link.firmwareVersion.map { " · \($0.short)" } ?? "")
         }
     }
 

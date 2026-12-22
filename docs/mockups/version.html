@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AiMeter — Firmware version mockup</title>
+<style>
+  :root { color-scheme: dark; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:#101114; color:#f5f5f7 }
+  body { margin:0; padding:28px 18px; display:grid; justify-items:center; gap:18px }
+  h1 { font-size:20px; margin:0 } h2 { font-size:13px; margin:0 0 8px; color:#a7a7ae }
+  p { margin:0; color:#a7a7ae; text-align:center; max-width:640px }
+  button { font:inherit; color:#f5f5f7; background:#24262c; border:1px solid #41434a; border-radius:9px; padding:7px 12px; cursor:pointer }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; justify-content:center } .controls button.on { background:#0a84ff; border-color:#0a84ff }
+  .stage { display:flex; flex-wrap:wrap; gap:32px; justify-content:center; align-items:flex-start }
+  /* The display at half size: 480 px drawn as 240. */
+  .amoled { width:480px; height:480px; transform:scale(.5); transform-origin:top left; background:#000; border-radius:44px; box-shadow:0 0 0 3px #2c2c2e; position:relative; overflow:hidden; font-family:Montserrat, -apple-system, sans-serif }
+  .frame { width:240px; height:240px }
+  .clock { position:absolute; top:18px; width:100%; text-align:center; font-size:48px; font-weight:600 }
+  .card { position:absolute; left:24px; width:432px; height:92px; background:#161619; border-radius:22px; color:#8E8E93; font-size:36px; padding:10px 24px; box-sizing:border-box }
+  .status { position:absolute; bottom:14px; width:100%; text-align:center; color:#FF9F0A; font-size:16px }
+  .flash { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); padding:16px 28px; border-radius:99px; background:#2C2C2Ee6; border:1px solid #98989F80; font-size:28px; line-height:34px; white-space:nowrap }
+  .pop { width:340px; background:#262629; border:1px solid #ffffff24; border-radius:14px; padding:14px; font-size:12px; line-height:1.4; display:grid; gap:10px }
+  .same { background:#ffffff11; border-radius:10px; color:#a1a1a8; text-align:center; padding:14px 0 }
+  .line { color:#a1a1a8 } .line i { font-style:normal; color:#a1a1a8 }
+  .tip { margin-top:6px; display:inline-block; background:#3a3a3e; border:1px solid #ffffff2a; border-radius:6px; padding:4px 8px; color:#f5f5f7 }
+  .hidden { display:none }
+  .note { max-width:820px; color:#a7a7ae; font-size:13px; border:1px solid #2c2d33; border-radius:10px; padding:10px 14px } .note ul { margin:0; padding-left:18px } .note b { color:#f5f5f7 }
+</style>
+</head>
+<body>
+  <h1>Firmware version: on the display at start-up, and in the Mac panel</h1>
+  <p>Pick which firmware the display runs. Click the display to replay its start-up.</p>
+  <div class="controls" id="states"></div>
+  <div class="stage">
+    <div><h2>Display, the first 3 seconds after it turns on</h2><div class="frame"><div class="amoled" id="amoled">
+      <div class="clock">--:--</div>
+      <div class="card" style="top:80px">--</div>
+      <div class="card" style="top:182px">--</div>
+      <div class="status">Waiting for Mac</div>
+      <div class="flash" id="flash"></div>
+    </div></div></div>
+    <div><h2>Mac panel, the display line</h2><div class="pop">
+      <div class="same">Sources, CPU and Memory: unchanged</div>
+      <div><div class="line" id="line"></div><div class="tip" id="tip"></div></div>
+    </div></div>
+  </div>
+  <div class="note"><ul>
+    <li><b>At start-up</b> the display shows its version for 3 seconds, in the same note it uses for brightness and pairing. Anything else that needs the note (holding +, say) replaces it.</li>
+    <li><b>In the panel</b> the version follows the display's name once it's connected. An ⓘ after it shows there's more: hovering over the line says what it is.</li>
+    <li><b>Release firmware</b> says its version, as tagged (v0.2.0 → 0.2.0). Firmware built from source between releases adds how many changes it is past that release and which: <code>0.2.0+3 (a1b2c3d)</code>.</li>
+    <li><b>Firmware from before this change</b> can't say its version: the panel just leaves it out.</li>
+  </ul></div>
+<script>
+const $ = id => document.getElementById(id);
+const S = {
+  release: { label:'Release 0.2.0', boot:'AiMeter 0.2.0', line:'Display: AiMeter 169C connected · 0.2.0 ⓘ', tip:'Firmware 0.2.0' },
+  dev: { label:'Built from source', boot:'AiMeter 0.2.0+3 (a1b2c3d)', line:'Display: AiMeter 169C connected · 0.2.0+3 ⓘ', tip:'Firmware 0.2.0+3 (a1b2c3d): 3 changes after 0.2.0' },
+  old: { label:'Older firmware', boot:'', line:'Display: AiMeter 169C connected', tip:'' },
+};
+let cur = 'release', timer;
+function boot() {
+  clearTimeout(timer);
+  const t = S[cur].boot; $('flash').textContent = t; $('flash').classList.toggle('hidden', !t);
+  timer = setTimeout(() => $('flash').classList.add('hidden'), 3000);
+}
+function go(s) {
+  cur = s;
+  $('states').innerHTML = Object.keys(S).map(k => `<button data-go="${k}" class="${k === s ? 'on' : ''}">${S[k].label}</button>`).join('');
+  $('line').textContent = S[s].line;
+  $('tip').textContent = 'On hover: ' + S[s].tip; $('tip').classList.toggle('hidden', !S[s].tip);
+  boot();
+}
+document.body.onclick = e => { if (e.target.dataset.go) go(e.target.dataset.go); };
+$('amoled').onclick = boot;
+go('release');
+</script>
+</body>
+</html>

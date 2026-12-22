@@ -498,7 +498,7 @@ void pollTouch(uint32_t now) {
 void setup() {
   Serial.begin(115200);
   delay(300);
-  Serial.println("aimeter: boot");
+  Serial.println("aimeter: boot, firmware " AIMETER_VERSION);
 
   if (!display_begin()) {
     Serial.println("aimeter: display failed to start");
@@ -522,6 +522,7 @@ void setup() {
   applySummarySources(now);
   shownScreen = savedScreen();
   ui_show_screen(shownScreen, kSlideNone);
+  ui_flash("AiMeter " AIMETER_VERSION, 3000);
   Serial.printf("aimeter: %d screens, showing %s, free heap %u\n", ui_screen_count(),
                 screenName(shownScreen), ESP.getFreeHeap());
 

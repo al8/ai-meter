@@ -50,7 +50,9 @@ on:
 1. AiMeter reads the sign-in Claude Code keeps in your login keychain, the
    item "Claude Code-credentials", by running Apple's
    `security find-generic-password`. The keychain permission you give
-   belongs to `security`, so it lasts across rebuilds of AiMeter.
+   belongs to `security`, so it lasts across rebuilds of AiMeter. Choosing
+   **Always Allow** also lets any other program running as you read that
+   keychain item through `security` without asking.
 2. With that token it asks Anthropic's usage endpoint,
    `GET https://api.anthropic.com/api/oauth/usage`, which answers with the
    percentage used and the reset time of each limit.
@@ -297,6 +299,12 @@ and what the display shows about the link, are in
   out of range catches up on every screen.
 - The display counts the reset times down itself, so its countdowns stay
   right between readings.
+- When it turns on, the display shows its firmware version for 3 seconds,
+  such as "AiMeter 0.2.0". The panel shows it too, after the display's name:
+  "Display: AiMeter 169C connected · 0.2.0". Firmware built from source
+  between releases says how far past the last release it is, such as
+  `0.2.0+3`. The line ends in ⓘ: hover over it for the full version,
+  and any old pairings to remove.
 - The Mac app finds the display by its service, pairs with it once (see
   [Pairing the display](../README.md#pairing-the-display)), and reconnects by itself when
   the link drops.

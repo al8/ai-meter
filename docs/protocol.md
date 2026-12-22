@@ -11,6 +11,7 @@ The display advertises this service:
 | --- | --- |
 | Service | `6a7c0001-5b1e-4d2a-9c3f-a6e1d0b4c701` |
 | Reading characteristic (write) | `6a7c0002-5b1e-4d2a-9c3f-a6e1d0b4c701` |
+| Version characteristic (read) | `6a7c0003-5b1e-4d2a-9c3f-a6e1d0b4c701` |
 
 Its name is `AiMeter` and the last two bytes of the board's address, such as
 `AiMeter 169C`, in the scan response. The advertisement also has 3 bytes of
@@ -58,6 +59,14 @@ being forgotten, and a link that times out as the display being away.
 The display enforces this; macOS gives an app no way to insist on it. A fake
 display that never asks for a code could be sent readings, but only by a Mac
 that isn't paired yet.
+
+## The firmware's version
+
+The version characteristic holds the firmware's version as UTF-8 text:
+`0.2.0` for a release, `0.2.0+3 (a1b2c3d)` for firmware built 3 commits after
+it, `dev (a1b2c3d)` before any release. Anyone may read it, paired or not. The
+Mac reads it once a connection is trusted. Firmware from before
+the version was added doesn't have it, and the Mac then shows no version.
 
 ## Sending a reading
 

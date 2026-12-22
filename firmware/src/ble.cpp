@@ -14,6 +14,7 @@ namespace {
 
 constexpr const char* kServiceUuid = "6a7c0001-5b1e-4d2a-9c3f-a6e1d0b4c701";
 constexpr const char* kReadingUuid = "6a7c0002-5b1e-4d2a-9c3f-a6e1d0b4c701";
+constexpr const char* kVersionUuid = "6a7c0003-5b1e-4d2a-9c3f-a6e1d0b4c701";
 
 // The advertised state (docs/protocol.md), after the company ID 0xFFFF,
 // which is for data with no registered company.
@@ -43,6 +44,9 @@ bool newAddressDue = false;
 // Bluetooth address; without it, the chip's own is used.
 constexpr const char* kPrefsNamespace = "aimeter";
 constexpr const char* kAddressKey = "ble_addr";
+constexpr const char* kLayoutKey = "gatt_layout";
+// Raise it when a service or characteristic is added or removed.
+constexpr uint8_t kLayout = 2;  // 2: the version characteristic
 constexpr size_t kAddressBytes = 6;
 
 void useAddress(const uint8_t* address) {
@@ -119,7 +123,8 @@ class ServerCallbacks : public NimBLEServerCallbacks {
 };
 
 class ReadingCallbacks : public NimBLECharacteristicCallbacks {
-  void onWrite(NimBLECharacteristic* characteristic, NimBLEConnInfo&) override {
+  void onWrite(NimBLECharacteristic* characteristic, NimBLEConnInfo& info) override {
+    if (!info.isEncrypted() || !info.isAuthenticated()) return;
     NimBLEAttValue value = characteristic->getValue();
     if (value.length() == 0 || value.length() > aimeter::kMaxMessageBytes) {
       Serial.printf("aimeter: ignored a %u-byte write\n", unsigned(value.length()));
@@ -186,6 +191,8 @@ void ble_begin() {
       kReadingUuid, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_ENC | NIMBLE_PROPERTY::WRITE_AUTHEN,
       aimeter::kMaxMessageBytes);
   reading->setCallbacks(new ReadingCallbacks());
+  // Not secret, so anyone may read it.
+  service->createCharacteristic(kVersionUuid, NIMBLE_PROPERTY::READ)->setValue(AIMETER_VERSION);
 
   NimBLEAdvertising* advertising = NimBLEDevice::getAdvertising();
   NimBLEAdvertisementData scanResponse;  // the name doesn't fit beside the service
@@ -198,6 +205,17 @@ void ble_begin() {
   advertiseState(paired ? kPaired : kUnpaired);
   advertising->start();
   Serial.printf("aimeter: advertising as %s, %s\n", name, paired ? "paired" : "not paired");
+
+  // A paired Mac keeps the list of characteristics it found when it paired,
+  // and looks again only when told they changed. It's told when it next
+  // connects.
+  prefs.begin(kPrefsNamespace, /*readOnly=*/false);
+  if (prefs.getUChar(kLayoutKey, 0) != kLayout) {
+    server->sendServiceChangedIndication();
+    prefs.putUChar(kLayoutKey, kLayout);
+    Serial.println("aimeter: characteristics changed; told paired Macs");
+  }
+  prefs.end();
 }
 
 void ble_poll(uint32_t now) {
