@@ -61,6 +61,14 @@ private func date(_ iso: String) -> Date { UsageParser.parseDate(iso)! }
         #expect(group.weekly?.remaining == 0.2)
     }
 
+    @Test func emptyResetTimeIsNotStarted() throws {
+        // agy 1.6.3's answer for a window that hasn't started.
+        let json = #"{"status":"SUCCESS","command":{"data":{"groups":[{"name":"G","buckets":[{"window":"5h","remaining_fraction":1,"reset_time":""}]}]}}}"#
+        let bucket = try #require(try UsageParser.parse(Data(json.utf8)).groups.first?.fiveHour)
+        #expect(bucket.resetsAt == nil)
+        #expect(bucket.pace(at: Date()) == .notStarted)
+    }
+
     @Test func fractionalSecondDates() {
         #expect(UsageParser.parseDate("2026-12-09T23:42:34.123Z") != nil)
         #expect(UsageParser.parseDate("") == nil)

@@ -37,7 +37,9 @@ public enum AgyError: Error, Sendable, Equatable {
 ///                 "remaining_fraction":0.95,"reset_time":"2026-12-09T23:42:34Z"}, …]}]}}}
 /// ```
 ///
-/// A bucket whose window hasn't started has no `reset_time`.
+/// A bucket whose window hasn't started has an empty `reset_time` (agy
+/// 1.6.3) or none. agy 1.5 sent `1970-01-01T00:00:00Z`, which reads as a
+/// reset already passed: full and not started all the same.
 public enum UsageParser {
     public static func parse(_ data: Data, fetchedAt: Date = Date()) throws(AgyError) -> UsageReport {
         let envelope = try decodeEnvelope(data)
