@@ -76,15 +76,33 @@ Bluetooth again. To remove it, quit AiMeter and delete
 Get a **Waveshare ESP32-C6-Touch-AMOLED-2.16**. The ESP32-S3 version looks the
 same but won't work.
 
-1. In AiMeter's panel, click **Set up a display…**, or open
-   [al8.github.io/ai-meter](https://al8.github.io/ai-meter/) in Chrome or Edge.
-   Safari and Firefox can't install it.
-2. Plug the board in by USB and follow the page. Installing replaces the
-   board's factory demo; you can
-   [back it up first](docs/development.md#backing-up-and-restoring-the-factory-demo).
-3. Pair it, as below.
+### Install the firmware
 
-After that the display needs only power. Press + and − or swipe to change
+The board comes with a factory demo. You replace it with AiMeter's firmware
+from a web page, over USB; there's nothing to download or build.
+
+1. Plug the board into your computer with a USB data cable. Many cables only
+   charge.
+2. Open **[al8.github.io/ai-meter](https://al8.github.io/ai-meter/)** in Chrome
+   or Edge. Safari and Firefox can't do this. **Set up a display…** in
+   AiMeter's panel opens the same page.
+3. Tick the box to confirm it's the right board, and click **Install AiMeter**.
+   To keep the factory demo,
+   [back it up first](docs/development.md#backing-up-and-restoring-the-factory-demo).
+4. Pick "USB JTAG/serial debug unit" from the browser's list, and follow the
+   prompts.
+5. When the display restarts, [pair it with your Mac](#pairing-the-display).
+
+If it doesn't work, the page lists the usual fixes. To build the firmware
+yourself instead, see [docs/development.md](docs/development.md#firmware).
+
+**To update the firmware,** do the same again. If it asks whether to erase the
+device, leave that unticked to keep the pairing. Updating the Mac app doesn't
+update the display.
+
+### Use it
+
+Once paired, the display needs only power. Press + and − or swipe to change
 screens, and PWR to change the brightness.
 [How it works](docs/how-it-works.md#the-desk-display) has the rest.
 
@@ -179,8 +197,8 @@ memory pressure.
   brightness aren't public interfaces, so an update could break either one.
 - The display works with one Mac at a time, and only that Waveshare board is
   supported.
-- Updating the display's firmware means plugging it in by USB and using the
-  web page again. Bluetooth carries only the readings.
+- The display's firmware can't be updated over Bluetooth, only
+  [by USB](#install-the-firmware).
 
 ## Other docs
 
