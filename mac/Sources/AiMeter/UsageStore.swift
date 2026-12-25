@@ -62,6 +62,10 @@ final class UsageStore {
 
     static let tickInterval: Duration = .seconds(30)
 
+    /// Called after every refresh, every tick, and when a source is turned on
+    /// or off, for `limits.json`.
+    @ObservationIgnored var onUpdate: (() -> Void)?
+
     /// The display, if there is one; nil in the snapshot.
     @ObservationIgnored private let display: DisplayLink?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
@@ -92,6 +96,7 @@ final class UsageStore {
                 try? await Task.sleep(for: Self.tickInterval)
                 self?.now = Date()
                 self?.updateTooltip()
+                self?.onUpdate?()
             }
         })
         // Readings taken before sleep are stale on wake; don't wait a minute.
@@ -123,6 +128,7 @@ final class UsageStore {
             now = Date()
             updateTooltip()
             tellDisplay(source)
+            onUpdate?()
         }
         do {
             source.report = try await source.provider.fetchUsage()
@@ -145,6 +151,7 @@ final class UsageStore {
         updateTooltip()
         // Its last reading, in case it's too soon to ask for a new one.
         tellDisplay(source)
+        onUpdate?()
         if on { await refresh(source) }
     }
 

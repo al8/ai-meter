@@ -104,17 +104,18 @@ Mac. A provider whose tool may be missing reports that with an error that
 offers Retry: the Mac then sends the display a "source absent" message
 ([protocol.md](protocol.md)), which hides the source's screen and card.
 A provider that needs the user's agreement first gives an `optIn`, and stays
-off until they turn it on.
+off until they turn it on. Every provider is also in `limits.json`, by its
+`id`: add it to [limits-file.md](limits-file.md), and don't change it later.
 
 ## Layout
 
 | Path | What |
 | --- | --- |
 | `mac/` | The macOS menu bar app, a Swift package. |
-| `mac/Sources/AiMeterCore/` | The usage model and pace math, the CPU and Memory rules (`SystemReading`) and sampler, the display's messages (`DevicePayload`), which display to connect to (`DisplayChoice`), and its leftover entries in macOS (`OldPairings`). No UI, no Bluetooth. |
+| `mac/Sources/AiMeterCore/` | The usage model and pace math, the CPU and Memory rules (`SystemReading`) and sampler, the display's messages (`DevicePayload`), the file for other programs (`LimitsFile`, `LimitsFileWriter`), which display to connect to (`DisplayChoice`), and its leftover entries in macOS (`OldPairings`). No UI, no Bluetooth. |
 | `mac/Sources/AiMeterCore/Providers/` | `UsageProvider`, the interface each source implements, and a folder per source: `Antigravity/` (runs `agy usage` and parses it), `ClaudeCode/` (reads Claude Code's sign-in and asks the usage endpoint) and `Codex/` (runs `codex app-server` and parses its rate limits). |
 | `mac/Sources/AiMeterBLE/` | `DisplayLink`: finds the display, pairs with it, keeps the connection, and writes messages to it. |
-| `mac/Sources/AiMeter/` | The app: `UsageStore` (polling each provider, and sending each result to the display), `BrightnessFollower` (the built-in screen's brightness, for the display), `SystemMonitor` (CPU and memory once a second, for the panel) and `SystemFollower` (sends those samples to the display), `LoginItem`, `Snapshot`, and `Views/` with one file per view. |
+| `mac/Sources/AiMeter/` | The app: `UsageStore` (polling each provider, and sending each result to the display), `BrightnessFollower` (the built-in screen's brightness, for the display), `SystemMonitor` (CPU and memory once a second, for the panel) and `SystemFollower` (sends those samples to the display), `LimitsFollower` (keeps `limits.json` current), `LoginItem`, `Snapshot`, and `Views/` with one file per view. |
 | `mac/Tests/AiMeterCoreTests/` | Swift Testing tests, with a recorded `agy usage --json` answer. |
 | `mac/scripts/` | `build-app.sh` and `test.sh`. |
 | `mac/Resources/Info.plist` | The app bundle's Info.plist. |
@@ -139,7 +140,7 @@ off until they turn it on.
 | `firmware/lib/esp_lcd_sh8601/` | Espressif's panel driver (Apache-2.0), copied from Waveshare's examples. |
 | `case/` | The display's case, as a Bambu Studio 3MF project (see the README). |
 | `web/` | The [web installer](https://al8.github.io/ai-meter/) for the display: its page, and `build-site.sh`, which adds [ESP Web Tools](https://github.com/esphome/esp-web-tools), the built firmware, and the [UI mockups](https://al8.github.io/ai-meter/mockups/), each marked with the commit it's from. |
-| `docs/` | `how-it-works.md`, this page, `images/` (the README's pictures; `make-screenshots.mjs` remakes the display ones from the mockups), `protocol.md` (the Bluetooth message format), `ui-design.md` and its interactive `mockups/`. |
+| `docs/` | `how-it-works.md`, this page, `images/` (the README's pictures; `make-screenshots.mjs` remakes the display ones from the mockups), `limits-file.md` (the format of `limits.json`), `protocol.md` (the Bluetooth message format), `ui-design.md` and its interactive `mockups/`. |
 | `.github/workflows/` | `ci.yml` runs the tests and builds both parts on pushes to main and on pull requests; `release.yml` publishes a release. |
 
 ## Notes for building with only the Command Line Tools

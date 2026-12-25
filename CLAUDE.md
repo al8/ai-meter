@@ -9,7 +9,8 @@ The README is for people installing it. `docs/how-it-works.md` is the full
 description: what it shows and where the numbers come from.
 `docs/development.md` has building, releasing, the file table, and how to add
 a source. `docs/protocol.md` is the
-Bluetooth message format; `docs/ui-design.md` (with interactive HTML
+Bluetooth message format; `docs/limits-file.md` is the format of `limits.json`,
+which other programs read; `docs/ui-design.md` (with interactive HTML
 playgrounds in `docs/mockups/`) is the desk display UI design spec. Read the
 part you're changing before changing it.
 
@@ -61,6 +62,10 @@ pio run -e waveshare-c6-amoled-216 -t upload --upload-port <port>
   - The protocol example is tested on both sides; the Mac's
     `DevicePayloadTests` and the firmware's `test_main.cpp` must agree.
   - A protocol change also goes in `docs/protocol.md`.
+- `limits.json` is read by programs outside this repo. A change to
+  `LimitsFile.swift` also goes in `docs/limits-file.md`, whose example is
+  tested (`LimitsFileTests`). Raise `LimitsFile.version` only for a change
+  that breaks readers, as that page defines it.
 - When behaviour changes, update `docs/how-it-works.md` (and the README and
   `docs/protocol.md`, where they mention it) in the same change.
 - For UI changes, update and confirm the interactive HTML mockup in

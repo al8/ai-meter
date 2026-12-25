@@ -22,6 +22,8 @@ final class SystemMonitor {
 
     /// Called after each sample, for the display.
     @ObservationIgnored var onSample: ((SystemMetrics) -> Void)?
+    /// Called when `pressure` changes, for `limits.json`.
+    @ObservationIgnored var onPressureChange: (() -> Void)?
 
     @ObservationIgnored private let sampler = SystemMetricsSampler()
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -63,7 +65,10 @@ final class SystemMonitor {
         latest = metrics
         history.push(metrics)
         let newPressure = MenuBarPressure(metrics)
-        if newPressure != pressure { pressure = newPressure }
+        if newPressure != pressure {
+            pressure = newPressure
+            onPressureChange?()
+        }
         onSample?(metrics)
     }
 }

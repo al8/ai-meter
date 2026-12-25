@@ -14,6 +14,21 @@ public struct MenuBarReading: Sendable, Equatable {
     public let text: String
     /// Which limit the number is, and why it was picked.
     public let tooltip: String
+    /// The limit the number is for; nil when `text` isn't a percent.
+    public let limit: Limit?
+
+    public struct Limit: Sendable, Equatable {
+        /// The `MenuBarText.Source`'s name.
+        public let sourceName: String
+        public let group: QuotaGroup
+        public let window: QuotaWindow
+    }
+
+    init(text: String, tooltip: String, limit: Limit? = nil) {
+        self.text = text
+        self.tooltip = tooltip
+        self.limit = limit
+    }
 }
 
 /// Picks the limit the menu bar shows: the one closest to being used up
@@ -69,7 +84,7 @@ public enum MenuBarText {
 
         // Each source's limit: its shortest window under 24 hours, or else
         // its shortest window of all.
-        struct Limit { let title: String; let bucket: Bucket; let length: TimeInterval }
+        struct Limit { let title: String; let source: String; let group: QuotaGroup; let bucket: Bucket; let length: TimeInterval }
         var short: [Limit] = [], long: [Limit] = []
         for source in setUp {
             guard let report = source.report, let group = report.mainGroup else { continue }
@@ -77,7 +92,7 @@ public enum MenuBarText {
             let timed = group.buckets.compactMap { b in b.window.length.map { (bucket: b.current(at: now), length: $0) } }
                 .sorted { $0.length < $1.length }
             guard let first = timed.first else { continue }
-            let limit = Limit(title: title, bucket: first.bucket, length: first.length)
+            let limit = Limit(title: title, source: source.name, group: group, bucket: first.bucket, length: first.length)
             if first.length < shortWindow { short.append(limit) } else { long.append(limit) }
         }
         let pool: [Limit]
@@ -93,7 +108,8 @@ public enum MenuBarText {
 
         func describe(_ l: Limit, _ detail: String) -> MenuBarReading {
             let pct = Format.percent(l.bucket.remaining)
-            return MenuBarReading(text: pct, tooltip: "\(l.title) · \(l.bucket.window.label): \(detail)" + notes)
+            return MenuBarReading(text: pct, tooltip: "\(l.title) · \(l.bucket.window.label): \(detail)" + notes,
+                                  limit: .init(sourceName: l.source, group: l.group, window: l.bucket.window))
         }
 
         // 1. Used up.

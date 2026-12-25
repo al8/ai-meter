@@ -13,6 +13,7 @@ struct AiMeterApp: App {
     private let brightness: BrightnessFollower
     private let monitor: SystemMonitor
     private let system: SystemFollower
+    private let limits: LimitsFollower
     private let loginItem = LoginItem()
 
     init() {
@@ -26,9 +27,12 @@ struct AiMeterApp: App {
         brightness = BrightnessFollower(display: display)
         monitor = SystemMonitor()
         system = SystemFollower(display: display, monitor: monitor)
+        limits = LimitsFollower(store: store, monitor: monitor)
         display.start()
         brightness.start()
         system.start()
+        // A snapshot run may be beside the real app, which owns the file.
+        if !CommandLine.arguments.contains("--snapshot") { limits.start() }
         monitor.start()
     }
 
