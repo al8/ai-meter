@@ -1,7 +1,8 @@
 # The limits file
 
 AiMeter writes your current AI limits to a JSON file, so that other programs
-on the same Mac, such as a Stream Deck plugin, can show them without asking
+on the same Mac, such as AiMeter's [Stream Deck
+plugin](../README.md#set-up-a-stream-deck), can show them without asking
 Antigravity, Anthropic or OpenAI themselves. The file also says which limit
 the menu bar is showing, and the Mac's thermal and memory pressure.
 

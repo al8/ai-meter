@@ -1,7 +1,8 @@
 name: Release
 
-# A tag such as v0.2.0: runs the tests, builds the firmware, attaches it to a
-# GitHub release, and publishes the web installer (web/) to GitHub Pages.
+# A tag such as v0.2.0: runs the tests, builds the firmware and the Stream Deck
+# plugin, attaches them to a GitHub release, and publishes the web installer
+# (web/) to GitHub Pages.
 on:
   push:
     tags: ["v*"]
@@ -38,12 +39,20 @@ jobs:
         run: pio run -e waveshare-c6-amoled-216
       - name: Build the web installer
         run: web/build-site.sh "${GITHUB_REF_NAME#v}" _site
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+      - name: Build the Stream Deck plugin
+        working-directory: streamdeck
+        run: |
+          npm ci
+          npm run pack -- --version "${GITHUB_REF_NAME#v}.0"
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd _site/firmware && sha256sum *.bin > SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" _site/firmware/* --verify-tag --generate-notes
+          gh release create "$GITHUB_REF_NAME" _site/firmware/* streamdeck/dist/*.streamDeckPlugin --verify-tag --generate-notes
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: _site

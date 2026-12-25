@@ -1,0 +1,104 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+	"UUID": "io.github.al8.ai-meter",
+	"Name": "AiMeter",
+	"Version": "0.0.0.1",
+	"Author": "Alan Wang",
+	"Description": "Shows what's left of your Claude Code, Codex and Antigravity limits. Needs the AiMeter menu bar app.",
+	"URL": "https://github.com/al8/ai-meter#set-up-a-stream-deck",
+	"SupportURL": "https://github.com/al8/ai-meter/issues",
+	"Category": "AiMeter",
+	"CategoryIcon": "imgs/plugin/category-icon",
+	"Icon": "imgs/plugin/icon",
+	"CodePath": "bin/plugin.js",
+	"SDKVersion": 3,
+	"Software": {
+		"MinimumVersion": "7.1"
+	},
+	"OS": [
+		{
+			"Platform": "mac",
+			"MinimumVersion": "14"
+		}
+	],
+	"Nodejs": {
+		"Version": "24"
+	},
+	"Actions": [
+		{
+			"Name": "Claude Code",
+			"UUID": "io.github.al8.ai-meter.claude",
+			"Icon": "imgs/actions/meter",
+			"Tooltip": "What's left of your Claude Code limits",
+			"PropertyInspectorPath": "ui/limit.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableCaching": true,
+			"SupportedInMultiActions": false,
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/actions/key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Codex",
+			"UUID": "io.github.al8.ai-meter.codex",
+			"Icon": "imgs/actions/meter",
+			"Tooltip": "What's left of your Codex limits",
+			"PropertyInspectorPath": "ui/limit.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableCaching": true,
+			"SupportedInMultiActions": false,
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/actions/key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Antigravity",
+			"UUID": "io.github.al8.ai-meter.antigravity",
+			"Icon": "imgs/actions/meter",
+			"Tooltip": "What's left of one of your Antigravity model groups' limits",
+			"PropertyInspectorPath": "ui/limit.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableCaching": true,
+			"SupportedInMultiActions": false,
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/actions/key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Menu Bar Limit",
+			"UUID": "io.github.al8.ai-meter.menu-bar",
+			"Icon": "imgs/actions/meter",
+			"Tooltip": "The limit AiMeter's menu bar is showing, with the Mac's thermal and memory pressure",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableCaching": true,
+			"SupportedInMultiActions": false,
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/actions/key",
+					"ShowTitle": false
+				}
+			]
+		}
+	]
+}

@@ -3,7 +3,8 @@
 A macOS menu bar app that shows AI usage limits (Antigravity, Claude Code and
 Codex) and Mac CPU/memory pressure, and firmware for a Waveshare
 ESP32-C6-Touch-AMOLED-2.16 desk display that shows them, fed over Bluetooth
-LE. Renamed from AgyMeter on 2026-12-10.
+LE. A Stream Deck plugin shows the limits too. Renamed from AgyMeter on
+2026-12-10.
 
 The README is for people installing it. `docs/how-it-works.md` is the full
 description: what it shows and where the numbers come from.
@@ -19,6 +20,7 @@ part you're changing before changing it.
 - `mac/`: SwiftPM package. `AiMeterCore` (model, pace math, providers,
   `DevicePayload`; no UI), `AiMeterBLE` (`DisplayLink`), `AiMeter` (the app).
 - `firmware/`: PlatformIO, Arduino on ESP-IDF, LVGL 8.4, NimBLE-Arduino.
+- `streamdeck/`: the Stream Deck plugin. TypeScript, `@elgato/streamdeck`.
 - `web/`: the display's web installer, published by `release.yml`.
 - `docs/`, and one `README.md` at the root. Don't add per-folder READMEs.
 
@@ -42,6 +44,14 @@ esptool --port <port> flash-id                  # before every flash
 pio run -e waveshare-c6-amoled-216 -t upload --upload-port <port>
 ```
 
+Stream Deck plugin (run from `streamdeck/`, Node 24):
+
+```sh
+npm run preview    # every key at http://localhost:4173, redrawn on each edit
+npm run check      # type check, build, tests
+npm run watch      # rebuilds, and restarts it on the user's own Stream Deck
+```
+
 ## Rules
 
 - Commit and push only when the user asks, and each request covers only
@@ -59,10 +69,13 @@ pio run -e waveshare-c6-amoled-216 -t upload --upload-port <port>
     (`Usage.swift`, `Format.swift`) and `firmware/src/reading.cpp`.
   - So do the CPU and Memory rules (names, tints, Swap I/O format and
     log scale): `SystemReading.swift` and `firmware/src/system.cpp`.
+  - The tint rules also have a copy in the Stream Deck plugin: `limitColor`,
+    `THERMAL` and `MEMORY` in `streamdeck/src/view.ts`.
   - The protocol example is tested on both sides; the Mac's
     `DevicePayloadTests` and the firmware's `test_main.cpp` must agree.
   - A protocol change also goes in `docs/protocol.md`.
-- `limits.json` is read by programs outside this repo. A change to
+- `limits.json` is read by `streamdeck/`, whose tests use that page's example,
+  and by programs outside this repo. A change to
   `LimitsFile.swift` also goes in `docs/limits-file.md`, whose example is
   tested (`LimitsFileTests`). Raise `LimitsFile.version` only for a change
   that breaks readers, as that page defines it.
@@ -76,6 +89,14 @@ pio run -e waveshare-c6-amoled-216 -t upload --upload-port <port>
   committing them. It's repeatable, so a screen that didn't change gives an
   identical file. To add or change a shot, edit the `shots` list at its top
   and the README's table, keeping the captions true to the pictures.
+- Stream Deck keys: show the user a change in `npm run preview` before anything
+  else, and add an example to `scripts/preview.ts` for anything new a key can
+  say. Ask before `npm run link`, which installs the plugin.
+- The Stream Deck plugin only reads `limits.json`: no network requests and no
+  sign-ins. Keep `view.ts` and `render.ts` free of the SDK, so that the tests
+  and the preview can run them.
+- Never change a `UUID` in the plugin's manifest once it's released. It breaks
+  the keys people have placed.
 - `AgyCLI`, `AgyError` and `AGY_PATH` keep their names: they're about
   Antigravity's `agy` command, not the project.
 
@@ -97,3 +118,6 @@ pio run -e waveshare-c6-amoled-216 -t upload --upload-port <port>
   Privacy & Security › Bluetooth before debugging.
 - NimBLE-Arduino 2.x doesn't advertise again after a disconnect unless told
   to; `ble.cpp` turns that on. Keep it.
+- Stream Deck keys are drawn at 144 x 144 but shown at 72 x 72 (tick "Real
+  size" in the preview). Stream Deck's SVG support is basic: plain shapes and
+  text attributes, no CSS or filters.

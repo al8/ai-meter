@@ -1,7 +1,7 @@
 # AiMeter
 
-See how much of your AI usage limits is left, in the macOS menu bar and on a
-small desk display. It covers Google Antigravity, Claude Code and OpenAI
+See how much of your AI usage limits is left, in the macOS menu bar, on a
+small desk display and on a Stream Deck. It covers Google Antigravity, Claude Code and OpenAI
 Codex.
 
 ![The desk display in its case in front of a MacBook, showing three AI limits and the Mac's CPU and memory, with the AiMeter panel open on screen](docs/images/desk.jpg)
@@ -13,7 +13,8 @@ Codex.
   memory pressure.
 - **Desk display (optional):** a Waveshare ESP32-C6-Touch-AMOLED-2.16 that
   shows the same, over encrypted Bluetooth.
-- **Limits file:** AiMeter also writes your limits to a JSON file, for a
+- **Stream Deck (optional):** a plugin with a key for each source.
+- **Limits file:** AiMeter also writes your limits to a JSON file, for the
   Stream Deck plugin or your own scripts. It includes the menu bar's number
   and the Mac's thermal and memory pressure. The format is in
   [docs/limits-file.md](docs/limits-file.md).
@@ -32,7 +33,7 @@ let you try them.
 </table>
 
 AiMeter is a personal project. It isn't affiliated with or endorsed by Google,
-Anthropic, OpenAI, Waveshare, SolidCraft or Bambu Lab. Their names and logos belong to them.
+Anthropic, OpenAI, Waveshare, Elgato, SolidCraft or Bambu Lab. Their names and logos belong to them.
 
 ## What you need
 
@@ -166,6 +167,38 @@ display can read it, or clear its pairing. When you pair, check that the code
 is on *your* display: if AiMeter ever says it's connected to a new display
 without having asked for a code, it isn't a real one.
 
+## Set up a Stream Deck
+
+![Stream Deck keys: Claude Code with its 5-hour and weekly limits, Codex, Antigravity's Gemini group, a used-up limit in red, and a dimmed reading that is an hour old](docs/images/streamdeck-keys.png)
+
+You need Stream Deck 7.1 or later, and [the Mac app](#install-the-mac-app)
+installed and running, because the plugin gets its numbers from it. Download
+the `.streamDeckPlugin` file from the latest
+[release](https://github.com/al8/ai-meter/releases) and double-click it. Then
+drag keys from **AiMeter** in Stream Deck's list of actions:
+
+| Key | Shows |
+| --- | --- |
+| Claude Code, Codex | Every limit you have there, or one that you pick in the key's settings |
+| Antigravity | The same for one model group. Add a key for each group you use |
+| Menu Bar Limit | The limit AiMeter's menu bar is showing, and the Mac's thermal and memory pressure |
+
+The bottom line says when limits reset. With two limits it swaps between them
+every 4 seconds; with one, between the time left and the time it resets.
+
+Press a key to open its app: Claude, ChatGPT (for Codex) or Antigravity. Menu
+Bar Limit opens the app of the limit it's showing. If AiMeter isn't running, a
+press opens that instead.
+
+The colours are the panel's. A dimmed key shows the last good reading of a
+source that AiMeter can't refresh, with its age, such as `1h old`. Menu Bar
+Limit is dimmed too, but has no room for the age.
+
+To update the plugin, download the file from a newer release and double-click
+it. Updating the Mac app doesn't update the plugin. To remove it, open Stream
+Deck's preferences, go to **Plugins**, right-click AiMeter and choose
+**Uninstall**.
+
 ## Privacy
 
 AiMeter has no server, account or analytics. On your Mac it keeps its
@@ -190,6 +223,7 @@ memory pressure.
   the Mac's thermal and memory pressure, never a sign-in. Other programs
   running under your user can read it, which is what it's for. AiMeter doesn't
   send it anywhere.
+- **Stream Deck:** the plugin only reads the limits file. It never goes online.
 
 ## Known limits
 

@@ -8,6 +8,12 @@ build/
 compile_commands.json
 .cache/
 
+# Stream Deck plugin
+node_modules/
+streamdeck/dist/
+streamdeck/*.sdPlugin/bin/
+streamdeck/*.sdPlugin/logs/
+
 # CodeGraph index (regenerable with `codegraph init`)
 .codegraph/
 

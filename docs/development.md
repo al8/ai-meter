@@ -71,6 +71,29 @@ esptool --port <port> write-flash 0 waveshare-c6-amoled-216-factory.bin
 both show up as the same "USB JTAG/serial debug unit", so check the chip with
 `esptool --port <port> flash-id` before writing, `pio run -t upload` included.
 
+### Stream Deck plugin
+
+The plugin is TypeScript, in `streamdeck/`, and needs Node.js 24. It only reads
+[`limits.json`](limits-file.md).
+
+```sh
+cd streamdeck
+npm install
+npm run preview   # every key at http://localhost:4173, redrawn as you edit
+npm run check     # type check, build and tests
+npm run link      # once, after a build: adds this folder to Stream Deck as a plugin
+npm run watch     # rebuilds and restarts the plugin when a file changes
+npm run pack      # makes the installer in dist/
+```
+
+The preview needs neither Stream Deck nor the plugin installed. It shows your
+own limits, if AiMeter is running, and an example of everything a key can say.
+Its keys do nothing when clicked. Stream Deck draws SVG more simply than a
+browser does, so check a new design on a real key too.
+
+If you installed the plugin from a release, uninstall that copy before
+`npm run link`. Its logs are in `io.github.al8.ai-meter.sdPlugin/logs/`.
+
 ## Releasing
 
 1. Set the version in `mac/Resources/Info.plist` (`CFBundleShortVersionString`,
@@ -78,7 +101,9 @@ both show up as the same "USB JTAG/serial debug unit", so check the chip with
 2. Tag it: `git tag v0.2.0 && git push origin v0.2.0`.
 
 `release.yml` then runs the tests, builds the firmware, attaches it to a GitHub
-release with checksums, and publishes the web installer.
+release with checksums, adds the Stream Deck plugin's installer, and publishes
+the web installer. The plugin gets its version from the tag; the `0.0.0.1` in
+its manifest only marks a copy built from source.
 
 To try the installer before that, with the board plugged in:
 
@@ -106,6 +131,8 @@ offers Retry: the Mac then sends the display a "source absent" message
 A provider that needs the user's agreement first gives an `optIn`, and stays
 off until they turn it on. Every provider is also in `limits.json`, by its
 `id`: add it to [limits-file.md](limits-file.md), and don't change it later.
+To give it a Stream Deck key, add a class in `streamdeck/src/actions.ts`,
+register it in `plugin.ts`, and list it in the plugin's `manifest.json`.
 
 ## Layout
 
@@ -140,8 +167,12 @@ off until they turn it on. Every provider is also in `limits.json`, by its
 | `firmware/lib/esp_lcd_sh8601/` | Espressif's panel driver (Apache-2.0), copied from Waveshare's examples. |
 | `case/` | The display's case, as a Bambu Studio 3MF project (see the README). |
 | `web/` | The [web installer](https://al8.github.io/ai-meter/) for the display: its page, and `build-site.sh`, which adds [ESP Web Tools](https://github.com/esphome/esp-web-tools), the built firmware, and the [UI mockups](https://al8.github.io/ai-meter/mockups/), each marked with the commit it's from. |
+| `streamdeck/src/` | The Stream Deck plugin: `limits.ts` (reads and checks `limits.json`), `view.ts` (what a key says), `render.ts` (draws it as SVG), `actions.ts` (the keys and their timer) and `plugin.ts` (starts it). |
+| `streamdeck/io.github.al8.ai-meter.sdPlugin/` | What Stream Deck installs: the manifest, icons (`icon.png` is drawn from `scripts/icon.svg`) and a key's settings page. `bin/` is built. |
+| `streamdeck/scripts/preview.ts` | The key preview, and its examples. |
+| `streamdeck/test/` | Tests for the reader and the views, using the example in `limits-file.md`, and one that runs the built plugin against a stand-in for Stream Deck. |
 | `docs/` | `how-it-works.md`, this page, `images/` (the README's pictures; `make-screenshots.mjs` remakes the display ones from the mockups), `limits-file.md` (the format of `limits.json`), `protocol.md` (the Bluetooth message format), `ui-design.md` and its interactive `mockups/`. |
-| `.github/workflows/` | `ci.yml` runs the tests and builds both parts on pushes to main and on pull requests; `release.yml` publishes a release. |
+| `.github/workflows/` | `ci.yml` runs the tests and builds every part on pushes to main and on pull requests; `release.yml` publishes a release. |
 
 ## Notes for building with only the Command Line Tools
 
