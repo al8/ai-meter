@@ -19,7 +19,8 @@ jobs:
     name: Mac app tests
     # Pinned rather than macos-latest so a runner image change doesn't
     # move the Swift version under us. Needs Swift 6 (Package.swift).
-    runs-on: macos-26
+    # Intel because GitHub often has no Apple Silicon machine free.
+    runs-on: macos-26-intel
     defaults:
       run:
         working-directory: mac
