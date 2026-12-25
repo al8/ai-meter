@@ -13,6 +13,10 @@ Codex.
   memory pressure.
 - **Desk display (optional):** a Waveshare ESP32-C6-Touch-AMOLED-2.16 that
   shows the same, over encrypted Bluetooth.
+- **Limits file:** AiMeter also writes your limits to a JSON file, for a
+  Stream Deck plugin or your own scripts. It includes the menu bar's number
+  and the Mac's thermal and memory pressure. The format is in
+  [docs/limits-file.md](docs/limits-file.md).
 
 <img src="docs/images/panel.png" width="336" alt="The AiMeter panel: Antigravity, Claude Code and Codex limits with reset times, CPU and memory bubbles, and the display's connection">
 
@@ -65,7 +69,7 @@ the desk display.
 
 To update, run `git pull` and the last command again. macOS may ask about
 Bluetooth again. To remove it, quit AiMeter and delete
-`~/Applications/AiMeter.app`.
+`~/Applications/AiMeter.app` and `~/Library/Application Support/AiMeter`.
 
 ## Set up a desk display
 
@@ -146,8 +150,9 @@ without having asked for a code, it isn't a real one.
 
 ## Privacy
 
-AiMeter has no server, account or analytics. It keeps only its settings on
-your Mac.
+AiMeter has no server, account or analytics. On your Mac it keeps its
+settings and one file with your current limits and the Mac's thermal and
+memory pressure.
 
 - **Antigravity and Codex:** AiMeter runs their own commands and reads the
   answer. It never sees your sign-in.
@@ -162,6 +167,11 @@ your Mac.
   account.
 - **Desk display:** it gets your limits, the time, and CPU and memory figures,
   never a sign-in.
+- **Limits file:** `~/Library/Application Support/AiMeter/limits.json` holds
+  what's left of each limit, reset times, model names, any error message, and
+  the Mac's thermal and memory pressure, never a sign-in. Other programs
+  running under your user can read it, which is what it's for. AiMeter doesn't
+  send it anywhere.
 
 ## Known limits
 
@@ -172,13 +182,19 @@ your Mac.
 - Updating the display's firmware means plugging it in by USB and using the
   web page again. Bluetooth carries only the readings.
 
-## More
+## Other docs
 
-- [How it works](docs/how-it-works.md): where the numbers come from, when they
-  refresh, and what each colour and marker means
-- [Developing AiMeter](docs/development.md): building, testing, flashing from
-  source, and adding a source
-- [Contributing](CONTRIBUTING.md) and [reporting a security problem](SECURITY.md)
+| Doc | What's in it |
+| --- | --- |
+| [docs/how-it-works.md](docs/how-it-works.md) | Where the numbers come from, when they refresh, and what each colour and marker means |
+| [docs/limits-file.md](docs/limits-file.md) | The format of `limits.json`, the file other programs can read: every field, status and error |
+| [docs/development.md](docs/development.md) | Building, testing, flashing from source, releasing, and adding a source |
+| [docs/protocol.md](docs/protocol.md) | The Bluetooth messages between the Mac and the display, and pairing |
+| [docs/ui-design.md](docs/ui-design.md) | The desk display's screens and design rules |
+| [docs/mockups/](docs/mockups/) | Interactive mockups of the display, panel and menu bar ([open them in a browser](https://al8.github.io/ai-meter/mockups/)) |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Reporting bugs and changing code |
+| [SECURITY.md](SECURITY.md) | Reporting a security problem privately |
+| [CLAUDE.md](CLAUDE.md) | Project rules and commands for Claude Code |
 
 ## Licence
 

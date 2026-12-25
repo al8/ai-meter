@@ -248,6 +248,15 @@ The bar's colour:
 
 A limit that hasn't started, or is used up, has no marker.
 
+## The limits file
+
+AiMeter also keeps `~/Library/Application Support/AiMeter/limits.json`, so
+that other programs on the Mac, such as a Stream Deck plugin, can show the same
+numbers: every limit, the one the menu bar shows, and thermal and memory
+pressure. It's always on. The app updates it after every refresh, every 30
+seconds, and when a pressure level changes; if nothing changed, only its
+modified time moves. [limits-file.md](limits-file.md) has the format.
+
 ## The desk display
 
 The display has up to five screens—Summary, Mac System, Antigravity,
