@@ -233,7 +233,7 @@
         <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
           <strong>CPU &amp; Memory:</strong> <em>A, below the cards, was chosen and is built</em> (<code>SystemBubbles.swift</code>); B is kept for reference. A = two bubbles mirroring the desk display's Summary screen (2-minute sparkline backdrop, thermal pill, tinted border above Nominal/Normal); B = one compact row of two chips. Same tint rules as the display (thermal / memory pressure: Nominal/Normal green, Moderate/Warning amber, Heavy+/Critical red; CPU amber ≥ 80%). Hover any value, word, dot or graph for what it is and what the current reading means.<br />
           <strong>Reset time (proposed):</strong> when a limit resets within 12 hours, its countdown gets the clock time it resets at, on the Mac's 12- or 24-hour clock: <code>2h 55m · 5:15 PM</code> (<code>17:15</code> on a 24-hour Mac), <code>Ahead · 2h 54m · 5:14 PM</code>. Longer countdowns (weekly, 30-day) are unchanged. Mockup "now" is 2:20 PM.<br />
-          Uses exact <code>AiMeterCore</code> tint rules (&lt; 20% or exhausted = red; ahead of pace or &lt; 50% = amber; else blue/green). Tab percentages and a tiny alert dot tint automatically so low quotas stay visible even on the inactive tab.
+          Uses exact <code>AiMeterCore</code> tint rules (&lt; 20% or exhausted = red; ahead of pace or &lt; 50% = amber; else blue for the source's shortest window, green for the rest). Tab percentages and a tiny alert dot tint automatically so low quotas stay visible even on the inactive tab.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -266,7 +266,8 @@
       cgpt: "Claude Opus 5.5, Claude Sonnet 5.5"
     };
 
-    // Exact AiMeterCore tint logic: red (<20% or exhausted), amber (ahead or <50%), else blue/green.
+    // Exact AiMeterCore tint logic: red (<20% or exhausted), amber (ahead or <50%), else blue for the
+    // source's shortest window (5-hour, or 30-day on Codex Free) and green for the rest.
     function bucketColor(b, isWeekly) {
       if (b.exhausted || b.pct < 20) return "--red";
       if (b.ahead || b.pct < 50) return "--amber";
@@ -283,7 +284,7 @@
       {
         key: "healthy",
         title: "1. Healthy / On Pace",
-        desc: "Normal baseline: blue 5h, green Weekly, neutral segmented tabs.",
+        desc: "Normal baseline: blue for each source's shortest limit (5h, or 30-day on Codex Free), green Weekly, neutral segmented tabs.",
         agyUpdated: "16s ago",
         ccUpdated: "2m ago",
         agy: {
@@ -302,7 +303,7 @@
         },
         cxUpdated: "1m ago",
         cx: {
-          h5: { pct: 89, pace: 98, ahead: true, detail: "Ahead · 29d 10h" },
+          h5: { pct: 89, pace: 80, detail: "24d 2h" },
           only: "30-day"
         }
       },
@@ -676,7 +677,7 @@
                 <span style="font-size:14px;font-weight:700;">Codex</span>
                 <span style="font-size:11.5px;color:var(--muted);">${sc.cxUpdated}</span>
               </div>
-              ${sc.cx.missing ? `<div class="flex items-center justify-between gap-2"><span style="font-size:12px;color:var(--muted);line-height:1.4;">Install the Codex CLI to see Codex usage.</span><span class="quit-btn">Retry</span></div>` : `<div class="grid grid-cols-2 gap-2.5">
+              ${sc.cx.missing ? `<div class="flex items-center justify-between gap-2"><span style="font-size:12px;color:var(--muted);line-height:1.4;">Install the Codex CLI to see Codex usage.</span><span class="quit-btn">Retry</span></div>` : `<div class="grid ${sc.cx.wk ? "grid-cols-2" : "grid-cols-1"} gap-2.5">
                 ${barMiniCol(sc.cx.only || "5-hour", sc.cx.h5, false)}
                 ${sc.cx.wk ? barMiniCol("Weekly", sc.cx.wk, true) : ""}
               </div>`}

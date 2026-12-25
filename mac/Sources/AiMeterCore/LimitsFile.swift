@@ -86,9 +86,7 @@ public enum LimitsFile {
                     name: group.shortName,
                     models: group.models,
                     // Shortest first: `agy` may list the weekly limit first.
-                    limits: group.buckets
-                        .sorted { ($0.window.length ?? .infinity) < ($1.window.length ?? .infinity) }
-                        .map { limit($0, at: now) }
+                    limits: group.shortestFirst.map { limit($0, at: now) }
                 )
             }
         )

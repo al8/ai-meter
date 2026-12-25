@@ -17,7 +17,7 @@ const lv_color_t kTrack = lv_color_hex(0x2C2C2E);
 const lv_color_t kPill = lv_color_hex(0x2C2C2E);
 const lv_color_t kText = lv_color_hex(0xFFFFFF);
 const lv_color_t kSecondary = lv_color_hex(0x98989F);
-const lv_color_t kBlue = lv_color_hex(0x0A84FF);   // the 5-hour bar
+const lv_color_t kBlue = lv_color_hex(0x0A84FF);   // a source's shortest limit
 const lv_color_t kGreen = lv_color_hex(0x30D158);  // the weekly bar
 const lv_color_t kAmber = lv_color_hex(0xFF9F0A);
 const lv_color_t kRed = lv_color_hex(0xFF453A);
@@ -262,22 +262,22 @@ lv_color_t barColor(lv_color_t normal, const aimeter::Bucket& b, aimeter::Pace p
 }
 
 // Names a source screen's card after a limit's window ("5-hour", "Weekly",
-// "30-day") and gives it that window's colour: blue for 5 hours, else green,
-// as in the Mac's panel.
-void setCardWindow(Card& c, int32_t windowMinutes) {
+// "30-day") and gives it its healthy colour: blue for the source's shortest
+// limit, else green, as in the Mac's panel.
+void setCardWindow(Card& c, int32_t windowMinutes, int32_t shortest) {
   if (c.pillText) {
     char name[16];
     aimeter::formatWindow(windowMinutes, name, sizeof name);
     lv_label_set_text(c.pillText, name);
   }
-  c.color = windowMinutes == 300 ? kBlue : kGreen;
+  c.color = windowMinutes == shortest ? kBlue : kGreen;
 }
 
 // Both cards, 5-hour on top and weekly below: the usual layout, and the one
 // shown before a first reading.
-void showTwoCards(Screen& s) {
-  setCardWindow(s.fiveHour, 300);
-  setCardWindow(s.weekly, 7 * 24 * 60);
+void showTwoCards(Screen& s, int32_t shortest = 300) {
+  setCardWindow(s.fiveHour, 300, shortest);
+  setCardWindow(s.weekly, 7 * 24 * 60, shortest);
   lv_obj_clear_flag(s.weekly.box, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -744,13 +744,13 @@ void ui_show(int source, const aimeter::Reading& reading, uint32_t nowMs) {
     // One limit of another length (Codex's Free plan: 30 days), alone in
     // the top card.
     aimeter::Bucket other = aimeter::current(group.other, elapsed);
-    setCardWindow(s.fiveHour, other.windowMinutes);
+    setCardWindow(s.fiveHour, other.windowMinutes, aimeter::shortestWindow(group));
     showCard(s.fiveHour, &other);
     lv_obj_add_flag(s.weekly.box, LV_OBJ_FLAG_HIDDEN);
     if (onSummary) showSummaryCard(*onSummary, &other, nullptr, elapsed > kSummaryAiStaleMs);
     return;
   }
-  showTwoCards(s);
+  showTwoCards(s, aimeter::shortestWindow(group));
   aimeter::Bucket fiveHour = aimeter::current(reading.groups[0].fiveHour, elapsed);
   aimeter::Bucket weekly = aimeter::current(reading.groups[0].weekly, elapsed);
   showCard(s.fiveHour, &fiveHour);

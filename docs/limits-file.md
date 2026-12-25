@@ -315,7 +315,7 @@ To match the panel's colours, use the first row that fits:
 | --- | --- |
 | Red | `pace` is `exhausted`, or `remaining_percent` is under 20 |
 | Amber | `pace` is `ahead`, or `remaining_percent` is under 50 |
-| Blue | `window_minutes` is `300` |
+| Blue | It's the first in its group's `limits`, so the shortest: usually 5-hour, or 30-day on Codex's Free plan |
 | Green | Any other limit |
 
 To match the panel's numbers, round `remaining_percent` down to a whole number.

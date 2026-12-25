@@ -67,12 +67,14 @@ const states = {
   'Paid · ahead / low': { b:[{w:300,r:.17,t:200},{w:10080,r:.44,t:6000}], status:'Updated 2m ago' },
   'Paid · used up': { b:[{w:300,r:0,t:42},{w:10080,r:.31,t:2900}], status:'Updated just now' },
   'Free · 30-day': { b:[{w:43200,r:.89,t:41940}], status:'Updated just now' },
+  'Free · on pace': { b:[{w:43200,r:.74,t:29000}], status:'Updated just now' },
   'Free · not started': { b:[{w:43200,r:1,t:-1}], status:'Updated just now' },
   'Waiting': { b:null, status:'Connected  •  waiting for a reading', problem:true },
   'Refresh failed': { b:null, status:'Codex took too long to answer', problem:true },
 };
 let current = 'Paid · on pace';
-function paint(card, b){
+// `shortest`: this is the source's shortest window (blue when healthy; the rest are green).
+function paint(card, b, shortest){
   const el = document.getElementById(card);
   const q = s => el.querySelector(s);
   el.classList.remove('hidden');
@@ -82,7 +84,7 @@ function paint(card, b){
   const elapsed = b.t<0 ? null : Math.min(Math.max(1 - b.t/b.w,0),1);
   const used = 1-b.r;
   let pace = b.r<=0 ? 'used' : elapsed===null ? (b.r>=1?'not':'unknown') : (used > elapsed+0.05 ? 'ahead' : 'on');
-  let color = b.w===300 ? blue : green;
+  let color = shortest ? blue : green;
   if(b.r<0.2 || pace==='used') color = red; else if(b.r<0.5 || pace==='ahead') color = amber;
   q('.fill').style.width = (b.r*100)+'%'; q('.fill').style.background = color; q('.fill').style.boxShadow = `0 0 22px ${color}99`;
   const m = q('.mark');
@@ -96,7 +98,7 @@ function draw(){
     document.querySelector('#c1 .pill').textContent='5-hour'; document.querySelector('#c2 .pill').textContent='Weekly';
     paint('c1',null); paint('c2',null);
   } else {
-    paint('c1', s.b[0]);
+    paint('c1', s.b[0], true);
     if(s.b[1]) paint('c2', s.b[1]); else document.getElementById('c2').classList.add('hidden');
   }
   const st = document.getElementById('status'); st.textContent = s.status; st.classList.toggle('problem', !!s.problem);

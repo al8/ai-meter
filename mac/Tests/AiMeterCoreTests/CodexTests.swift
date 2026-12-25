@@ -32,6 +32,21 @@ import Testing
         #expect(abs((plan.weekly?.remaining ?? 0) - 0.95) < 1e-9)
     }
 
+    /// The first is the blue bar; test_shortest_window_matches_the_mac is the
+    /// firmware's side.
+    @Test func shortestWindowComesFirst() {
+        func first(_ windows: QuotaWindow...) -> QuotaWindow? {
+            QuotaGroup(name: "Plan", models: [], buckets: windows.map {
+                Bucket(id: $0.label, name: $0.label, window: $0, remaining: 1, resetsAt: nil)
+            }).shortestFirst.first?.window
+        }
+        #expect(first(.weekly, .fiveHour) == .fiveHour)
+        #expect(first(.minutes(43200)) == .minutes(43200))
+        #expect(first(.weekly) == .weekly)
+        #expect(first(.weekly, .minutes(1440)) == .minutes(1440))
+        #expect(first(.other(""), .weekly) == .weekly)
+    }
+
     // MARK: Free tier: one 30-day window
 
     @Test func freePlanPaceUsesThirtyDays() throws {

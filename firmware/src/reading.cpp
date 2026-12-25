@@ -2,6 +2,8 @@
 
 #include <stdio.h>
 
+#include <initializer_list>
+
 namespace aimeter {
 
 Bucket current(const Bucket& b, uint32_t elapsedMs) {
@@ -34,6 +36,15 @@ Tint tint(const Bucket& b, Pace p) {
   if (p == Pace::Exhausted || b.remaining < 0.2f) return Tint::Red;
   if (p == Pace::Ahead || b.remaining < 0.5f) return Tint::Amber;
   return Tint::Green;
+}
+
+int32_t shortestWindow(const Group& g) {
+  int32_t shortest = 0;
+  for (const Bucket* b : {&g.fiveHour, &g.weekly, &g.other}) {
+    if (!b->present || b->windowMinutes <= 0) continue;
+    if (shortest == 0 || b->windowMinutes < shortest) shortest = b->windowMinutes;
+  }
+  return shortest;
 }
 
 void formatDuration(int32_t minutes, char* out, size_t n) {

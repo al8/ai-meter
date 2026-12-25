@@ -242,7 +242,7 @@ The bar's colour:
 
 | Colour | When |
 | --- | --- |
-| Blue (5-hour) or green (Weekly, or any other window, such as Codex's 30-day one) | At least 50% left, and not ahead of pace |
+| Blue (the source's shortest limit: usually 5-hour, or 30-day on Codex's Free plan) or green (its other limits, such as Weekly) | At least 50% left, and not ahead of pace |
 | Amber | Under 50% left, or ahead of pace |
 | Red | Under 20% left, or used up |
 
@@ -293,7 +293,7 @@ Each **source screen** has three parts:
   colours and rules are the same as the panel's. The
   Antigravity screen shows Gemini's limits; Claude/GPT stay in the panel.
   The Codex screen shows whichever limits your plan has: 5-hour and Weekly
-  on paid plans, or one 30-day card (green) on the Free plan, in the top
+  on paid plans, or one 30-day card (blue) on the Free plan, in the top
   card's place.
 - a status line at the bottom: "Updated 2m ago" in grey, or the problem in
   amber, such as "Mac disconnected" or why that source's last refresh failed

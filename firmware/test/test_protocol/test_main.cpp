@@ -135,6 +135,22 @@ void test_paid_codex_keeps_five_hour_and_weekly() {
   TEST_ASSERT_FALSE(r.groups[0].other.present);
 }
 
+void test_shortest_window_matches_the_mac() {
+  const Bucket five{true, 1, -1, 300}, week{true, 1, -1, 10080}, none;
+  auto shortest = [](const Bucket& f, const Bucket& w, const Bucket& o) {
+    Group g;
+    g.fiveHour = f;
+    g.weekly = w;
+    g.other = o;
+    return shortestWindow(g);
+  };
+  TEST_ASSERT_EQUAL(300, shortest(five, week, none));
+  TEST_ASSERT_EQUAL(43200, shortest(none, none, Bucket{true, 1, -1, 43200}));
+  TEST_ASSERT_EQUAL(10080, shortest(none, week, none));
+  TEST_ASSERT_EQUAL(1440, shortest(none, week, Bucket{true, 1, -1, 1440}));
+  TEST_ASSERT_EQUAL(10080, shortest(none, week, Bucket{true, 1, -1, 0}));
+}
+
 void test_window_labels_match_the_mac() {
   char s[16];
   formatWindow(300, s, sizeof s);
@@ -556,6 +572,7 @@ int main() {
   RUN_TEST(test_codex_protocol_examples);
   RUN_TEST(test_antigravity_absent_has_no_source_key);
   RUN_TEST(test_paid_codex_keeps_five_hour_and_weekly);
+  RUN_TEST(test_shortest_window_matches_the_mac);
   RUN_TEST(test_window_labels_match_the_mac);
   RUN_TEST(test_panel_turns_off_without_messages);
   RUN_TEST(test_a_press_wakes_the_panel_for_a_while);

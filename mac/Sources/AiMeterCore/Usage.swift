@@ -18,7 +18,7 @@ public enum QuotaWindow: Sendable, Equatable {
     }
 
     /// The window for a length in minutes: 300 is the 5-hour window and
-    /// 10080 the weekly one, so they're shown and tinted as such.
+    /// 10080 the weekly one, so they're shown as such.
     public init(minutes: Int) {
         switch minutes {
         case 300: self = .fiveHour
@@ -131,6 +131,12 @@ public struct QuotaGroup: Sendable, Equatable, Identifiable {
         var s = name.trimmingCharacters(in: .whitespaces)
         if s.lowercased().hasSuffix(" models") { s = String(s.dropLast(" models".count)) }
         return s.replacingOccurrences(of: " and ", with: "/")
+    }
+
+    /// Shortest window first, with any of unknown length last. The first is
+    /// blue while healthy and the rest are green, whatever their lengths.
+    public var shortestFirst: [Bucket] {
+        buckets.sorted { ($0.window.length ?? .infinity) < ($1.window.length ?? .infinity) }
     }
 
     public var fiveHour: Bucket? { buckets.first { $0.window == .fiveHour } }

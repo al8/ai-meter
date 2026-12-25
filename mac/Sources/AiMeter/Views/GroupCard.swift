@@ -9,16 +9,14 @@ struct GroupCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            ForEach(orderedBuckets) { bucket in
-                BucketColumn(bucket: bucket.current(at: now), pace: bucket.pace(at: now), now: now)
+            // Shortest window first: the 5-hour limit runs out within a sitting.
+            let buckets = group.shortestFirst
+            ForEach(buckets) { bucket in
+                BucketColumn(bucket: bucket.current(at: now), pace: bucket.pace(at: now),
+                             isShortest: bucket.id == buckets.first?.id, now: now)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-    }
-
-    /// Shortest window first: the 5-hour limit runs out within a sitting.
-    private var orderedBuckets: [Bucket] {
-        group.buckets.sorted { ($0.window.length ?? .infinity) < ($1.window.length ?? .infinity) }
     }
 
     /// Worst alert tint across all buckets in a group (red > orange > nil),
@@ -38,6 +36,7 @@ struct GroupCard: View {
 struct BucketColumn: View {
     let bucket: Bucket
     let pace: Pace
+    let isShortest: Bool
     let now: Date
 
     var body: some View {
@@ -74,11 +73,12 @@ struct BucketColumn: View {
     }
 
     /// The same colours and rules as the desk display (firmware/src/ui.cpp):
-    /// 5-hour blue and Weekly green while all is well, then amber, then red.
+    /// the source's shortest limit blue and the rest green while all is well,
+    /// then amber, then red.
     private var tint: Color {
         if pace == .exhausted || bucket.remaining < 0.2 { return .red }
         if pace == .ahead || bucket.remaining < 0.5 { return .orange }
-        return bucket.window == .fiveHour ? .blue : .green
+        return isShortest ? .blue : .green
     }
 
     /// The bar's tooltip: what's left, where the pace line is, and what
