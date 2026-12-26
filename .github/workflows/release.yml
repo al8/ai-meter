@@ -1,8 +1,8 @@
 name: Release
 
 # A tag such as v0.2.0: runs the tests, builds the firmware and the Stream Deck
-# plugin, attaches them to a GitHub release, and publishes the web installer
-# (web/) to GitHub Pages.
+# plugin, publishes the web installer (web/) to GitHub Pages, and attaches the
+# files to a GitHub release.
 on:
   push:
     tags: ["v*"]
@@ -38,7 +38,9 @@ jobs:
         working-directory: firmware
         run: pio run -e waveshare-c6-amoled-216
       - name: Build the web installer
-        run: web/build-site.sh "${GITHUB_REF_NAME#v}" _site
+        run: |
+          web/build-site.sh "${GITHUB_REF_NAME#v}" _site
+          (cd _site/firmware && sha256sum *.bin > SHA256SUMS)
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
@@ -47,14 +49,13 @@ jobs:
         run: |
           npm ci
           npm run pack -- --version "${GITHUB_REF_NAME#v}.0"
-      - name: Create the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          (cd _site/firmware && sha256sum *.bin > SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" _site/firmware/* streamdeck/dist/*.streamDeckPlugin --verify-tag --generate-notes
-      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site
       - id: pages
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      # Last, so that a failed publish can be re-run: this fails if the release exists.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" _site/firmware/* streamdeck/dist/*.streamDeckPlugin --verify-tag --generate-notes
