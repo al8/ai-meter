@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { type Limit, type LimitsFile, parse, type Snapshot } from "../src/limits.ts";
-import { COLORS, duration, limitColor, limitOptions, menuBarView, shortWindow, sourceView, timeLeft } from "../src/view.ts";
+import { renderInfobar } from "../src/render.ts";
+import { COLORS, duration, infobarView, limitColor, limitOptions, menuBarView, shortWindow, sourceView, timeLeft } from "../src/view.ts";
 import { example, EXAMPLE_NOW as NOW } from "./example.ts";
 
 function ready(change: (f: LimitsFile) => void = () => {}): Snapshot {
@@ -184,4 +185,33 @@ test("an unknown version is reported and nonsense is refused", () => {
 	assert.equal(parse(example.replace('"version": 1', '"version": 2')).state, "wrong_version");
 	assert.throws(() => parse("{}"));
 	assert.throws(() => parse(example.slice(0, 100)));
+});
+
+test("the infobar's date takes turns with each AI's shortest limit, if it's under a day and in use", () => {
+	const turns = (snapshot: Snapshot) =>
+		[0, 1, 2, 3].map((i) => infobarView(snapshot, {}, NOW, i).left).map((l) => (l.color ? `${l.top} ${l.bottom}` : "date"));
+	// Codex has only a 30-day limit here.
+	assert.deepEqual(turns(ready()), ["date", "Antigravity 5h 57%", "Claude 5h 0%", "date"]);
+	const unused = ready((f) => (f.sources.find((s) => s.id === "claude")!.groups[0]!.limits[0]!.remaining_percent = 100));
+	assert.deepEqual(turns(unused), ["date", "Antigravity 5h 57%", "date", "Antigravity 5h 57%"]);
+});
+
+test("the infobar tells the time either way, with or without AiMeter", () => {
+	const time = (hour: number, hour24: boolean) => {
+		const v = infobarView({ state: "not_running" }, { hour24 }, new Date(2026, 11, 29, hour, 5).getTime(), 3);
+		assert.equal(v.thermal, undefined);
+		assert.equal(v.left.color, undefined);
+		return `${v.time}${v.period}`;
+	};
+	assert.deepEqual([0, 9, 12, 23].map((h) => time(h, false)), ["12:05AM", "9:05AM", "12:05PM", "11:05PM"]);
+	assert.deepEqual([0, 9, 12, 23].map((h) => time(h, true)), ["00:05", "09:05", "12:05", "23:05"]);
+});
+
+test("the infobar's edges carry the pressure colours, on either background", () => {
+	const hot = ready((f) => (f.mac = { thermal_pressure: "moderate", memory_pressure: "critical" }));
+	for (const background of ["black", "white"] as const) {
+		const svg = renderInfobar(infobarView(hot, { background }, NOW));
+		assert.match(svg, new RegExp(`<rect x="0" y="0" width="\\d+" height="50" fill="${COLORS.amber}"/>`));
+		assert.match(svg, new RegExp(`<rect x="2\\d\\d" y="0" width="\\d+" height="50" fill="${COLORS.red}"/>`));
+	}
 });

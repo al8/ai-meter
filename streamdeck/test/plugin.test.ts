@@ -86,6 +86,16 @@ test("the built plugin draws keys, follows the file, and answers its settings pa
 		send("willAppear", "antigravity", "D", key({}, 3));
 		await Promise.all([image("C"), image("D")]);
 
+		const bar = async () => decodeURIComponent((await next((m) => m.event === "setFeedback" && m.context === "E")).payload.bar);
+		const infobar = (settings: object) => ({ controller: "Neo", coordinates: { column: 1, row: 0 }, isInMultiAction: false, resources: {}, settings });
+		send("willAppear", "infobar", "E", infobar({}));
+		assert.equal((await next((m) => m.event === "setFeedbackLayout" && m.context === "E")).payload.layout, "layouts/infobar.json");
+		assert.match(await bar(), /fill="#000000".*>[AP]M</s);
+		send("didReceiveSettings", "infobar", "E", infobar({ background: "white", hour24: true }));
+		for (let svg = ""; !svg.includes('height="50" fill="#FFFFFF"'); ) svg = await bar();
+		// It takes its turns by itself.
+		for (let svg = ""; !svg.includes(">Antigravity 5h<"); ) svg = await bar();
+
 		// A press opens the source's app. This stand-in fails, so the key shows an alert, which says it has run.
 		for (const [kind, context] of [["claude", "A"], ["codex", "C"], ["antigravity", "D"], ["menu-bar", "B"]] as const) {
 			send("keyDown", kind, context, key({}));
@@ -94,7 +104,7 @@ test("the built plugin draws keys, follows the file, and answers its settings pa
 		const claude = "com.anthropic.claudefordesktop";
 		assert.deepEqual(readFileSync(opened, "utf8").trim().split("\n"), [claude, "com.openai.codex", "com.google.antigravity", claude]);
 
-		// AiMeter writes new numbers; the next check, within 4 seconds, shows them.
+		// AiMeter writes new numbers; the next check, within a second, shows them.
 		writeFileSync(file, example.replace('"remaining_percent": 64', '"remaining_percent": 41'));
 		for (let svg = ""; !svg.includes(">41%<"); ) svg = await image("A");
 

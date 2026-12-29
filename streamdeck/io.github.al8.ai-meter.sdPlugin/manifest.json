@@ -13,7 +13,7 @@
 	"CodePath": "bin/plugin.js",
 	"SDKVersion": 3,
 	"Software": {
-		"MinimumVersion": "7.1"
+		"MinimumVersion": "7.6"
 	},
 	"OS": [
 		{
@@ -89,6 +89,25 @@
 			"Tooltip": "The limit AiMeter's menu bar is showing, with the Mac's thermal and memory pressure",
 			"Controllers": [
 				"Keypad"
+			],
+			"DisableCaching": true,
+			"SupportedInMultiActions": false,
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/actions/key",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Clock and Limits",
+			"UUID": "io.github.al8.ai-meter.infobar",
+			"Icon": "imgs/actions/meter",
+			"Tooltip": "The time and date, your short limits, and the Mac's thermal and memory pressure, on Stream Deck Neo's infobar",
+			"PropertyInspectorPath": "ui/infobar.html",
+			"Controllers": [
+				"Neo"
 			],
 			"DisableCaching": true,
 			"SupportedInMultiActions": false,

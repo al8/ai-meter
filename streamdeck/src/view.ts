@@ -196,3 +196,55 @@ export function limitOptions(snapshot: Snapshot, sourceId: string): Option[] {
 		return single.length > 1 ? [all, ...single] : single;
 	});
 }
+
+/** A user's choices for the infobar. Black with a 12-hour clock until they say otherwise. */
+export type InfobarSettings = { background?: "black" | "white"; hour24?: boolean };
+
+/** What Stream Deck Neo's infobar shows. A pressure is missing when AiMeter can't say what it is. */
+export type InfobarView = {
+	white: boolean;
+	/** The date, or a limit, which has a colour. */
+	left: { top: string; bottom: string; color?: string; dimmed?: boolean };
+	thermal?: Level;
+	memory?: Level;
+	time: string;
+	period: "AM" | "PM" | "";
+};
+
+/** The clock never depends on AiMeter. The date takes turns with the limits in use. */
+export function infobarView(snapshot: Snapshot, settings: InfobarSettings, now: number, frame = 0): InfobarView {
+	const at = new Date(now);
+	const date = {
+		top: at.toLocaleDateString([], { weekday: "long" }),
+		bottom: at.toLocaleDateString([], { year: "2-digit", month: "numeric", day: "numeric" }),
+	};
+	const turns = [date, ...(snapshot.state === "ready" ? usedLimits(snapshot.data) : [])];
+	const mac = snapshot.state === "ready" ? snapshot.data.mac : undefined;
+	const hours = at.getHours();
+	const minutes = String(at.getMinutes()).padStart(2, "0");
+	return {
+		white: settings.background === "white",
+		left: turns[frame % turns.length]!,
+		thermal: mac && THERMAL[mac.thermal_pressure],
+		memory: mac && MEMORY[mac.memory_pressure],
+		time: `${settings.hour24 ? String(hours).padStart(2, "0") : hours % 12 || 12}:${minutes}`,
+		period: settings.hour24 ? "" : hours < 12 ? "AM" : "PM",
+	};
+}
+
+const DAY = 1440;
+
+/** At most one limit for each AI: its shortest, if that's under a day and partly used. */
+function usedLimits({ sources }: LimitsFile): InfobarView["left"][] {
+	return sources.flatMap((source) => {
+		// Limits are listed shortest first. Antigravity's first group is Gemini, which stands for all of it here.
+		const limit = source.groups[0]?.limits[0];
+		if (!limit || limit.window_minutes === null || limit.window_minutes >= DAY || limit.remaining_percent >= 100) return [];
+		return {
+			top: `${source.id === "claude" ? "Claude" : source.name} ${shortWindow(limit)}`,
+			bottom: `${Math.floor(limit.remaining_percent)}%`,
+			color: limitColor(limit, true),
+			dimmed: source.status === "error",
+		};
+	});
+}

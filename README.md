@@ -13,7 +13,8 @@ Codex.
   memory pressure.
 - **Desk display (optional):** a Waveshare ESP32-C6-Touch-AMOLED-2.16 that
   shows the same, over encrypted Bluetooth.
-- **Stream Deck (optional):** a plugin with a key for each source.
+- **Stream Deck (optional):** a plugin with a key for each source, and a
+  clock with your limits for Stream Deck Neo's infobar.
 - **Limits file:** AiMeter also writes your limits to a JSON file, for the
   Stream Deck plugin or your own scripts. It includes the menu bar's number
   and the Mac's thermal and memory pressure. The format is in
@@ -171,7 +172,7 @@ without having asked for a code, it isn't a real one.
 
 ![Stream Deck keys: Claude Code with its 5-hour and weekly limits, Codex, Antigravity's Gemini group, a used-up limit in red, and a dimmed reading that is an hour old](docs/images/streamdeck-keys.png)
 
-You need Stream Deck 7.1 or later, and [the Mac app](#install-the-mac-app)
+You need Stream Deck 7.6 or later, and [the Mac app](#install-the-mac-app)
 installed and running, because the plugin gets its numbers from it. Download
 the `.streamDeckPlugin` file from the latest
 [release](https://github.com/al8/ai-meter/releases) and double-click it. Then
@@ -193,6 +194,18 @@ press opens that instead.
 The colours are the panel's. A dimmed key shows the last good reading of a
 source that AiMeter can't refresh, with its age, such as `1h old`. Menu Bar
 Limit is dimmed too, but has no room for the age.
+
+On a Stream Deck Neo, drag **Clock and Limits** onto the infobar, the small
+screen between the two touch buttons. It shows the time, with a thermometer on
+the left for the Mac's thermal pressure and a memory chip on the right for its
+memory pressure. They fill up and turn green, amber or red, and the touch button
+on each side lights up to match.
+
+The date takes turns every 2 seconds with your limits: the shortest one for each
+AI, if it's shorter than a day and you've used some of it. For Antigravity
+that's Gemini's. A dimmed limit is the last good reading. The settings have a
+black or white background, and a 12-hour or 24-hour clock. The clock and date
+work without AiMeter running.
 
 To update the plugin, download the file from a newer release and double-click
 it. Updating the Mac app doesn't update the plugin. To remove it, open Stream

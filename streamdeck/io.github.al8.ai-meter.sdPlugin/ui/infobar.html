@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>AiMeter infobar</title>
+		<style>
+			body { margin: 0; padding: 12px; background: #2d2d2d; color: #d8d8d8; font: 12px -apple-system, "Segoe UI", sans-serif; }
+			label { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+			label span { width: 80px; text-align: right; color: #a0a0a0; }
+			select { flex: 1; min-width: 0; height: 28px; padding: 0 6px; background: #3d3d3d; color: inherit; border: 1px solid #555; border-radius: 4px; font: inherit; }
+			select:focus-visible { outline: 2px solid #3b82f6; }
+		</style>
+	</head>
+	<body>
+		<label><span>Background</span><select id="background"><option value="black">Black</option><option value="white">White</option></select></label>
+		<label><span>Clock</span><select id="clock"><option value="12">12-hour</option><option value="24">24-hour</option></select></label>
+		<script src="infobar.js"></script>
+	</body>
+</html>

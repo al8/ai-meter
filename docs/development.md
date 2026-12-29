@@ -167,9 +167,9 @@ register it in `plugin.ts`, and list it in the plugin's `manifest.json`.
 | `firmware/lib/esp_lcd_sh8601/` | Espressif's panel driver (Apache-2.0), copied from Waveshare's examples. |
 | `case/` | The display's case, as a Bambu Studio 3MF project (see the README). |
 | `web/` | The [web installer](https://al8.github.io/ai-meter/) for the display: its page, and `build-site.sh`, which adds [ESP Web Tools](https://github.com/esphome/esp-web-tools), the built firmware, and the [UI mockups](https://al8.github.io/ai-meter/mockups/), each marked with the commit it's from. |
-| `streamdeck/src/` | The Stream Deck plugin: `limits.ts` (reads and checks `limits.json`), `view.ts` (what a key says), `render.ts` (draws it as SVG), `actions.ts` (the keys and their timer) and `plugin.ts` (starts it). |
-| `streamdeck/io.github.al8.ai-meter.sdPlugin/` | What Stream Deck installs: the manifest, icons (`icon.png` is drawn from `scripts/icon.svg`) and a key's settings page. `bin/` is built. |
-| `streamdeck/scripts/preview.ts` | The key preview, and its examples. |
+| `streamdeck/src/` | The Stream Deck plugin: `limits.ts` (reads and checks `limits.json`), `view.ts` (what a key or the Neo's infobar says), `render.ts` (draws it as SVG), `actions.ts` (the keys, the infobar and their timer) and `plugin.ts` (starts it). |
+| `streamdeck/io.github.al8.ai-meter.sdPlugin/` | What Stream Deck installs: the manifest, icons (`icon.png` is drawn from `scripts/icon.svg`) the infobar's layout, and the settings pages. `bin/` is built. |
+| `streamdeck/scripts/preview.ts` | The preview of the keys and the infobar, and its examples. |
 | `streamdeck/test/` | Tests for the reader and the views, using the example in `limits-file.md`, and one that runs the built plugin against a stand-in for Stream Deck. |
 | `docs/` | `how-it-works.md`, this page, `images/` (the README's pictures; `make-screenshots.mjs` remakes the display ones from the mockups), `limits-file.md` (the format of `limits.json`), `protocol.md` (the Bluetooth message format), `ui-design.md` and its interactive `mockups/`. |
 | `.github/workflows/` | `ci.yml` runs the tests and builds every part on pushes to main and on pull requests; `release.yml` publishes a release. |

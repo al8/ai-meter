@@ -1,0 +1,6 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/layout.json",
+	"id": "infobar",
+	"controller": "Neo",
+	"items": [{ "key": "bar", "type": "pixmap", "rect": [0, 0, 232, 50] }]
+}
