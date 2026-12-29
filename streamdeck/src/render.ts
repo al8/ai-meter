@@ -59,10 +59,11 @@ export function renderInfobar(v: InfobarView): string {
 /** With no room for the level's word, the icons fill up too, so that colour isn't the only sign. */
 const fullness = (l: Level) => (l.color === COLORS.green ? 0.3 : l.color === COLORS.amber ? 0.65 : 1);
 
+/** Over half full even when green: it has to outweigh a blue limit's digits to colour the touch button. "88%" has the most. */
 function thermometerGauge(x: number, l: Level, track: string): string {
 	const line = (top: number, width: number, stroke: string) =>
 		`<path d="M${x} ${n(top)}V36" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round"/>`;
-	return line(10, 8, track) + `<circle cx="${x}" cy="37" r="7" fill="${l.color}"/>` + line(36 - 26 * fullness(l), 4, l.color);
+	return line(10, 8, track) + `<circle cx="${x}" cy="37" r="7" fill="${l.color}"/>` + line(24 - 14 * fullness(l), 8, l.color);
 }
 
 function chipGauge(x: number, l: Level, track: string): string {
