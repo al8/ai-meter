@@ -25,15 +25,6 @@ const ON_WHITE: Record<string, string> = {
 	[COLORS.red]: "#DC2626",
 };
 
-/**
- * Stream Deck lights each of the Neo's touch buttons with the main colour of
- * about the outer 58 pixels on its side. A pressure icon and a line this wide at
- * each edge make the left one follow thermal pressure, and the right one memory
- * pressure. It takes both: with the icons in the middle, a blue limit beat the
- * line. Found by trying it on a Neo, not documented.
- */
-const EDGE = 1;
-
 /** Stream Deck Neo's infobar is 232 x 50: thermal pressure, the date or a limit, the time, then memory pressure. */
 export function renderInfobar(v: InfobarView): string {
 	const ink = v.white ? "#1C1C1E" : "#FFFFFF";
@@ -46,9 +37,8 @@ export function renderInfobar(v: InfobarView): string {
 		? small(top, 18) + text(bottom, 23, 42, 23, v.white ? (ON_WHITE[color] ?? color) : color, "start", true, dimmed ? 0.55 : 1)
 		: small(top, 21) + small(bottom, 39);
 
-	const edge = (x: number, l: Level) => `<rect x="${x}" y="0" width="${EDGE}" height="50" fill="${l.color}"/>`;
-	const thermal = v.thermal ? edge(0, v.thermal) + thermometerGauge(12, v.thermal, track) : "";
-	const memory = v.memory ? edge(232 - EDGE, v.memory) + chipGauge(215, v.memory, track) : "";
+	const thermal = v.thermal ? thermometerGauge(12, v.thermal, track) : "";
+	const memory = v.memory ? chipGauge(215, v.memory, track) : "";
 
 	const time =
 		text(v.time, v.period ? 177 : 199, 36, 30, ink, "end", true) +
@@ -56,14 +46,19 @@ export function renderInfobar(v: InfobarView): string {
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="232" height="50" viewBox="0 0 232 50"><rect width="232" height="50" fill="${v.white ? "#FFFFFF" : "#000000"}"/>${thermal}${left}${time}${memory}</svg>`;
 }
 
-/** With no room for the level's word, the icons fill up too, so that colour isn't the only sign. */
-const fullness = (l: Level) => (l.color === COLORS.green ? 0.3 : l.color === COLORS.amber ? 0.65 : 1);
+/**
+ * With no room for the level's word, the icons fill up too, so that colour isn't the only sign.
+ *
+ * Stream Deck lights each of the Neo's touch buttons with the main colour of about the outer 58 pixels on its side.
+ * The icons are there, and over half full even when green, so that the left button follows thermal pressure and the
+ * right one memory pressure. With less green, a blue "90%" won. Found by trying it on a Neo, not documented.
+ */
+const fullness = (l: Level) => (l.color === COLORS.green ? 0.6 : l.color === COLORS.amber ? 0.8 : 1);
 
-/** Over half full even when green: it has to outweigh a blue limit's digits to colour the touch button. "88%" has the most. */
 function thermometerGauge(x: number, l: Level, track: string): string {
 	const line = (top: number, width: number, stroke: string) =>
 		`<path d="M${x} ${n(top)}V36" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round"/>`;
-	return line(10, 8, track) + `<circle cx="${x}" cy="37" r="7" fill="${l.color}"/>` + line(24 - 14 * fullness(l), 8, l.color);
+	return line(10, 8, track) + `<circle cx="${x}" cy="37" r="8" fill="${l.color}"/>` + line(36 - 26 * fullness(l), 8, l.color);
 }
 
 function chipGauge(x: number, l: Level, track: string): string {

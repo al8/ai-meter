@@ -207,11 +207,11 @@ test("the infobar tells the time either way, with or without AiMeter", () => {
 	assert.deepEqual([0, 9, 12, 23].map((h) => time(h, true)), ["00:05", "09:05", "12:05", "23:05"]);
 });
 
-test("the infobar's edges carry the pressure colours, on either background", () => {
+test("the infobar's icons carry the pressure colours, on either background", () => {
 	const hot = ready((f) => (f.mac = { thermal_pressure: "moderate", memory_pressure: "critical" }));
 	for (const background of ["black", "white"] as const) {
 		const svg = renderInfobar(infobarView(hot, { background }, NOW));
-		assert.match(svg, new RegExp(`<rect x="0" y="0" width="\\d+" height="50" fill="${COLORS.amber}"/>`));
-		assert.match(svg, new RegExp(`<rect x="2\\d\\d" y="0" width="\\d+" height="50" fill="${COLORS.red}"/>`));
+		assert.match(svg, new RegExp(`<circle [^>]*fill="${COLORS.amber}"`));
+		assert.match(svg, new RegExp(`<rect [^>]*fill="${COLORS.red}"`));
 	}
 });
