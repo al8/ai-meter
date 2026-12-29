@@ -195,6 +195,8 @@ The colours are the panel's. A dimmed key shows the last good reading of a
 source that AiMeter can't refresh, with its age, such as `1h old`. Menu Bar
 Limit is dimmed too, but has no room for the age.
 
+![Stream Deck Neo's infobar, four ways: Claude's 5-hour limit on black, the date with the thermometer in amber, Antigravity's 5-hour limit on white with the memory chip in amber, and a 24-hour clock with the chip in red](docs/images/streamdeck-neo-infobar.png)
+
 On a Stream Deck Neo, drag **Clock and Limits** onto the infobar, the small
 screen between the two touch buttons. It shows the time, with a thermometer on
 the left for the Mac's thermal pressure and a memory chip on the right for its
